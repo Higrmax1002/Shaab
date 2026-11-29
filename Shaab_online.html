@@ -84,6 +84,11 @@ body.touch .set{grid-template-columns:150px 1fr 50px;font-size:14px;padding:12px
 #rot{display:none;position:fixed;inset:0;z-index:99;background:#000;color:#eee;font-size:22px;align-items:center;justify-content:center;text-align:center;padding:30px}
 @media (orientation:portrait){body.touch #rot{display:flex}}
 .mbtn{display:inline-block;width:auto;margin:4px;padding:8px 14px;font-size:14px}
+.mpbox{display:inline-block;text-align:left;background:rgba(0,0,0,.55);padding:16px 22px;border-radius:10px;min-width:min(520px,92vw)}
+.mprow{display:flex;align-items:center;gap:12px;margin:8px 0}.mprow>span:first-child{width:130px;color:#bbb}
+.mpbox input,.mpbox select{flex:1;background:#1b2029;color:#eee;border:1px solid #3a4250;border-radius:6px;padding:8px;font-size:16px}
+.codein{display:flex;align-items:center;gap:4px;font-weight:700;flex:1}.codein input{width:90px;flex:none;letter-spacing:3px}
+.lp{padding:6px 0;font-size:17px;border-bottom:1px solid #2a2f38}.lp .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px}
 </style>
 </head>
 <body>
@@ -116,6 +121,7 @@ body.touch .set{grid-template-columns:150px 1fr 50px;font-size:14px;padding:12px
     <div class="sub">Свет выключили</div>
     <button class="btn" data-go="char">Играть</button>
     <button class="btn" id="btnFree">Свободная прогулка по карте</button>
+    <button class="btn" data-go="mp">Мультиплеер</button>
     <button class="btn" data-go="set">Настройки</button>
     <button class="btn" data-go="help">Управление</button>
     <div class="note" id="loadNote">Загрузка текстур…</div>
@@ -146,6 +152,35 @@ body.touch .set{grid-template-columns:150px 1fr 50px;font-size:14px;padding:12px
       <div><kbd>G</kbd>полёт в свободной прогулке (Пробел вверх, C вниз)</div>
     </div>
     <div class="row"><button class="btn" data-go="main">Назад</button></div>
+  </div>
+  <div class="panel hidden" id="scrMp">
+    <h2>Мультиплеер</h2>
+    <div class="mpbox">
+      <div class="mprow"><span>Ваше имя</span><input id="mpName" maxlength="16" placeholder="Например, Люба"></div>
+      <div class="mprow"><span>Персонаж</span><select id="mpChar"></select></div>
+      <button class="btn" id="btnMpCreate">Создать комнату</button>
+      <div class="mprow" style="margin-top:14px"><span>Код комнаты</span><span class="codein">SHAAB-<input id="mpCode" maxlength="4" inputmode="numeric" placeholder="1234"></span></div>
+      <button class="btn" id="btnMpJoin">Войти в комнату</button>
+      <div id="mpStatus" class="note" style="min-height:18px;color:#ffd27a"></div>
+      <div class="note">Нужен интернет у всех. В комнате до 5 человек. Песни в мультиплеере играют только у тех, у кого они есть (полная версия или «Своя музыка»).</div>
+    </div>
+    <div class="row"><button class="btn" data-go="main">Назад</button></div>
+  </div>
+  <div class="panel hidden" id="scrLobby">
+    <h2>Комната <span id="lobbyCode" style="color:#e2b04a;letter-spacing:2px"></span> <button class="btn mbtn" id="btnMpCopy">Копировать</button></h2>
+    <div class="note" style="margin:-6px 0 10px">Отправьте этот код друзьям. Они выбирают «Мультиплеер» → «Войти в комнату».</div>
+    <div class="mpbox">
+      <div id="lobbyList"></div>
+      <div class="mprow"><span>Мой персонаж</span><select id="mpChar2" class="hidden"></select></div>
+      <div id="lobbyHost">
+        <div class="mprow"><span>Режим</span><select id="mpMode"><option value="coop">Все вместе против Шааба</option><option value="shaab">Один играет за Шааба</option><option value="walk">Прогулка вместе</option></select></div>
+        <div class="mprow" id="mpShaabRow"><span>Кто Шааб</span><select id="mpShaab"></select></div>
+        <div class="mprow"><span>Сложность</span><select id="mpDiff"></select></div>
+        <button class="btn" id="btnMpStart">Начать игру</button>
+      </div>
+      <div id="lobbyWait" class="note"></div>
+    </div>
+    <div class="row"><button class="btn" id="btnLobbyLeave">Выйти из комнаты</button></div>
   </div>
   <div class="panel hidden" id="scrSet">
     <h2>Настройки</h2>
@@ -266,7 +301,7 @@ void main(){
  bool hasT=vMat>0.5&&vMat<49.5;int li=hasT?int(vMat+0.5):0;float sc=uSc[li];
  vec2 wuv=abs(N.y)>0.6?vW.xz:(abs(N.x)>0.6?vec2(vW.z,-vW.y):vec2(vW.x,-vW.y));
  vec3 tc=texture(uTex,vec3(wuv/sc,float(li))).rgb;
- float n=hs(vW*3.)*0.10+hs(vW*0.7)*0.08-0.09;if(vMat>49.5)n*=vMat>55.5?0.2:0.45;
+ float n=hs(vW*3.+vec3(.137,.071,.093))*0.10+hs(vW*0.7+vec3(.31,.17,.23))*0.08-0.09;if(vMat>49.5)n*=vMat>55.5?0.2:0.45;
  vec3 base=hasT?tc*vC:vC*(1.+n);
  vec2 duv=vLN.y>0.5?vec2(vLP.x+0.5,vLP.z+0.5):(vLN.z>0.5?vec2(0.5+vLP.x,0.5-vLP.y):vec2(0.5-vLP.x,0.5-vLP.y));
  vec3 dc=texture(uTex,vec3(clamp(duv,0.002,0.998),max(uDecal,0.))).rgb;
@@ -410,7 +445,7 @@ function hipRoof(x0,z0,x1,z1,h,rise,ov,rc,rm){
 function hedge(x0,x1,z,w,h,col){for(let x=x0;x<x1-0.3;x+=1.0){const hh=h*(0.85+Math.random()*0.3);blob(x+0.55,hh*0.5,z,0.7,hh*0.55,w/2,col.map(v=>v*(0.85+Math.random()*0.3)),FOLIAGE,8,5);}addCol(x0,z-w/2,x1,z+w/2,0,h,LOW);}
 function tire(x,z,rot){const a=rot||0,dx=Math.cos(a)*0.13,dz=Math.sin(a)*0.13;cyl([x-dx,0.13,z-dz],[x+dx,0.13,z+dz],0.36,C('#18181a'),SMOOTH,12);}
 function wallRun(horiz,a0,a1,b0,b1,h,col,doors,mat){
- const cuts=(doors||[]).map(d=>[a0+d.at,a0+d.at+(d.w||2.4),d.h||2.5]).sort((p,q)=>p[0]-q[0]);
+ const cuts=(doors||[]).map(d=>[a0+d.at,a0+d.at+(d.w||2.4),d.h||2.1]).sort((p,q)=>p[0]-q[0]);
  const seg=(s,e,y0,y1)=>{if(e-s<0.01)return;if(horiz)addBox(s,y0,b0,e,y1,b1,col,SOLID,mat);else addBox(b0,y0,s,b1,y1,e,col,SOLID,mat);};
  let cur=a0;
  for(const [c0,c1,dh] of cuts){seg(cur,c0,0,h);seg(c0,c1,dh,h);cur=c1;}
@@ -577,6 +612,18 @@ function bushWild(x,z,s){for(let i=0;i<4;i++)blob(x+rand(-0.5,0.5)*s,0.35*s+i*0.
 function speaker(x,z,h,yaw){addBox(x-0.25,0,z-0.22,x+0.25,h,z+0.22,C('#151515'),SOLID);const f=yaw===0?z-0.225:z+0.225;cyl([x,h*0.35,f],[x,h*0.35,f-0.01*(yaw===0?1:-1)],0.15,C('#333'),SMOOTH,12);cyl([x,h*0.75,f],[x,h*0.75,f-0.01],0.07,C('#333'),SMOOTH,10);}
 function micStand(x,z){cyl([x,0,z],[x,0.03,z],0.15,C('#222'),SMOOTH,10);cyl([x,0,z],[x,1.45,z],0.012,C('#333'),SMOOTH,5);blob(x,1.5,z,0.03,0.05,0.03,C('#222'),SMOOTH,6,4);}
 
+function micY(x,z,y){cyl([x,y,z],[x,y+0.03,z],0.15,C('#222'),SMOOTH,10);cyl([x,y,z],[x,y+1.45,z],0.012,C('#333'),SMOOTH,5);blob(x,y+1.5,z,0.03,0.05,0.03,C('#222'),SMOOTH,6,4);}
+function speakerY(x,z,y,h,face){addBox(x-0.25,y,z-0.22,x+0.25,y+h,z+0.22,C('#151515'),SOLID);const f=face>0?z+0.225:z-0.225;cyl([x,y+h*0.35,f],[x,y+h*0.35,f+0.01*face],0.15,C('#333'),SMOOTH,12);cyl([x,y+h*0.75,f],[x,y+h*0.75,f+0.01*face],0.07,C('#333'),SMOOTH,10);}
+function bushRow(x0,z0,x1,z1,seed){const n=Math.max(2,Math.round(Math.hypot(x1-x0,z1-z0)/0.95));for(let i=0;i<=n;i++){const t=i/n,x=x0+(x1-x0)*t,z=z0+(z1-z0)*t;
+ if((i+seed)%3===0)conifer(x,z,1.25,(i%2)===0);else{const h=0.8+Math.random()*0.25;blob(x,h*0.5,z,0.55,h*0.55,0.5,C('#2f4a26').map(v=>v*(0.85+Math.random()*0.3)),FOLIAGE,8,5);}}
+ const minx=Math.min(x0,x1)-0.35,maxx=Math.max(x0,x1)+0.35,minz=Math.min(z0,z1)-0.35,maxz=Math.max(z0,z1)+0.35;
+ if(Math.abs(x1-x0)<0.01||Math.abs(z1-z0)<0.01)addCol(minx,minz,maxx,maxz,0,1,LOW);else for(let i=0;i<=n;i++){const t=i/n,x=x0+(x1-x0)*t,z=z0+(z1-z0)*t;addCol(x-0.4,z-0.4,x+0.4,z+0.4,0,1,LOW);}}
+function tri2(p0,p1,p2,col,mat,t,ax){ // двусторонний треугольник-стена толщиной t по оси ax ('x'|'z')
+ const o=(p,s)=>ax==='x'?[p[0]+s,p[1],p[2]]:[p[0],p[1],p[2]+s];
+ const c=[(p0[0]+p1[0]+p2[0])/3,(p0[1]+p1[1]+p2[1])/3,(p0[2]+p1[2]+p2[2])/3];
+ tri(SV,o(p0,-t/2),o(p1,-t/2),o(p2,-t/2),col,M_(mat),ax==='x'?[c[0]+5,c[1],c[2]]:[c[0],c[1],c[2]+5]);
+ tri(SV,o(p0,t/2),o(p1,t/2),o(p2,t/2),col,M_(mat),ax==='x'?[c[0]-5,c[1],c[2]]:[c[0],c[1],c[2]-5]);}
+
 function buildWorld(){
  // ===== земля, улицы, соседи =====
  addBox(-80,-1,-80,W+80,0,D+80,C('#6d7a5a'),null,'grass');
@@ -588,20 +635,23 @@ function buildWorld(){
 
  // ===== покрытия =====
  const CEM=C('#b2b0a6');
- flat(12.5,14.25,60,44.75,WHITE,0.02,'pavers');                 // двор с плиткой
- flat(27.75,39,31.25,46,WHITE,0.021,'pavers');
- flat(58.5,14.25,59.7,34,CEM,0.022,'concrete');                 // проход вдоль забора
- flat(33,1.25,34,14.75,CEM,0.022,'concrete');                   // дорожка у западной стены
- flat(2,14.75,3,43.25,CEM,0.022,'concrete');                    // дорожка вдоль склада
- flat(0.25,14.75,1.75,34.25,WHITE,0.016,'grass');
- stripTile(3.2,40.4,9.2,43.9,1.0,'concrete',CEM);                // диагональная дорожка
- flat(7.75,45,28.25,46,CEM,0.022,'concrete');                   // дорожка вдоль двухэтажки
- flat(50,43.75,51,53.25,WHITE,0.023,'pavers');                  // плиточная тропинка к беседке
- flat(0.3,3.25,16,14.75,WHITE,0.012,'dirt');flat(2,4,14,11,WHITE,0.016,'grass'); // закрытый двор
- flat(16.25,1,32.75,14,WHITE,0.017,'grass');                    // трава за главным зданием
- flat(28.25,45,44.75,60,WHITE,0.018,'dirt');                    // детская площадка
- flat(55,1.75,59,11.25,WHITE,0.021,'pavers');                   // площадка со столами
- flat(46,30.5,47,31.5,C('#5a4430'),0.025);                      // квадратик земли
+ flat(12.75,15.75,60,43.25,WHITE,0.02,'pavers');                // двор с плиткой
+ flat(10.25,14.5,12.75,33.25,WHITE,0.019,'pavers');
+ flat(28.5,40,31.5,49,WHITE,0.021,'pavers');
+ stripTile(30.2,48.6,34.4,43.6,2.2,'pavers',WHITE);
+ flat(58.5,14.25,59.7,34,CEM,0.022,'concrete');
+ flat(31,1.25,32,14.75,CEM,0.022,'concrete');                    // дорожка у западной стены
+ flat(3.5,13.25,4.5,41.75,CEM,0.022,'concrete');                 // дорожка вдоль склада
+ flat(0.25,12.5,3.25,42.75,WHITE,0.016,'grass');
+ stripTile(4.3,44.2,10.4,48.4,1.3,'concrete',CEM);stripTile(3.6,41.8,4.6,44.6,1.0,'concrete',CEM);
+ flat(8.25,48,28.75,49,CEM,0.022,'concrete');                    // дорожка вдоль двухэтажки
+ flat(49.25,43.25,50.75,55.75,WHITE,0.023,'pavers');             // тропинка к беседке
+ flat(0.3,3.25,15.5,12.5,WHITE,0.012,'dirt');flat(2,4.5,14,8.5,WHITE,0.016,'grass');
+ flat(16,1,31,14,WHITE,0.017,'grass');
+ flat(28.25,48.25,44.75,59.75,WHITE,0.018,'dirt');
+ flat(55.25,2.75,58.75,12.25,WHITE,0.021,'pavers');
+ flat(19.5,29.25,27.5,31.75,WHITE,0.026,'grass');                // газончик у двухэтажки
+ for(const x of [41,46.5,51,55])flat(x-0.5,30.5,x+0.5,31.5,C('#5a4430'),0.027);
 
  // ===== заборы и ворота =====
  const POST=C('#8d8b85');
@@ -611,12 +661,11 @@ function buildWorld(){
  fenceRun(0,60,60,60,'fence_green',WHITE,2.0);
  fenceRun(0,0,0,60,'fence_white',WHITE,2.0,POST);
  fenceRun(0,0,16,0,'woodboards',WHITE,2.0);fenceRun(16,0,60,0,'fence_grey',WHITE,2.0);
- fenceRun(0.25,15,3.75,15,'boards_red',WHITE,2.0);
- // забор закрытого двора с открытой калиткой
- addBox(15.95,0,0,16.05,2.0,7.25,WHITE,SOLID,'woodboards');addBox(15.95,0,9.5,16.05,2.0,14.5,WHITE,SOLID,'woodboards');
- for(const z of [7.25,9.5])cyl([16,0,z],[16,2.2,z],0.08,C('#6a5a44'),SMOOTH,8);
- {const hx=16,hz=9.5,a=-Math.PI/4,L=2.2;const ex=hx+Math.sin(a+Math.PI)*0+L*Math.cos(Math.PI/4),ez=hz-L*Math.sin(Math.PI/4);quad(SV,[hx,0.05,hz],[ex,0.05,ez],[ex,1.9,ez],[hx,1.9,hz],C('#9a7a52'),'woodboards',[hx-1,1,hz-1]);quad(SV,[hx+0.04,0.05,hz+0.04],[ex+0.04,0.05,ez+0.04],[ex+0.04,1.9,ez+0.04],[hx+0.04,1.9,hz+0.04],C('#9a7a52'),'woodboards',[hx+1,1,hz+1]);}
- labels.push({name:'Калитка',x:17.6,z:8.5});
+ fenceRun(0.25,12.5,4.8,12.5,'boards_red',WHITE,2.0);
+ addBox(15.45,0,-0.1,15.55,2.0,6.25,WHITE,SOLID,'woodboards');addBox(15.45,0,8.75,15.55,2.0,12.25,WHITE,SOLID,'woodboards');
+ for(const z of [6.25,8.75])cyl([15.5,0,z],[15.5,2.2,z],0.08,C('#6a5a44'),SMOOTH,8);
+ {const hx=15.5,hz=8.75,L=2.3,ex=hx+L*Math.cos(Math.PI/4),ez=hz-L*Math.sin(Math.PI/4);quad(SV,[hx,0.05,hz],[ex,0.05,ez],[ex,1.9,ez],[hx,1.9,hz],C('#9a7a52'),'woodboards',[hx-1,1,hz-1]);quad(SV,[hx+0.04,0.05,hz+0.04],[ex+0.04,0.05,ez+0.04],[ex+0.04,1.9,ez+0.04],[hx+0.04,1.9,hz+0.04],C('#9a7a52'),'woodboards',[hx+1,1,hz+1]);}
+ labels.push({name:'Калитка',x:17,z:7.5});
  for(const z of [33.6,40.4]){addBox(59.6,0,z-0.4,60.4,2.5,z+0.4,C('#f0b868'),SOLID,'brick_c');addBox(59.55,2.5,z-0.45,60.45,2.62,z+0.45,C('#7a5a3a'));pyramid(60,2.62,z,0.45,0.35,C('#7a5a3a'));}
  for(let z=34.1;z<39.9;z+=0.22)addBox(59.97,0.1,z-0.02,60.03,2.0,z+0.02,C('#1b1c1e'));
  addBox(59.95,0.05,34,60.05,0.15,40,C('#1b1c1e'));addBox(59.95,1.95,34,60.05,2.05,40,C('#1b1c1e'));
@@ -626,333 +675,354 @@ function buildWorld(){
 
  // ================= ГЛАВНОЕ ЗДАНИЕ =================
  const H3=3;
- // полы
- floorRect(37,14.5,54.5,29.75,C('#a07a52'),'woodboards');            // зал
- floorRect(33.75,14.5,37,29.75,C('#c9c4b8'),'pavers');               // западный коридор
- floorRect(33.5,29.75,36.5,32.25,C('#c9c4b8'),'pavers');             // предбанник
- floorRect(33.75,1.5,39,14.5,C('#c9c4b8'),'pavers');                 // северный коридор + туалет
- floorRect(39,11.5,55,14.5,C('#c9c4b8'),'pavers');                   // главный коридор
- floorRect(39,1.5,46,9.25,C('#c8a678'),'woodboards');                // танцевальная
- floorRect(39,9.25,46,11.5,C('#d8d8d8'),'pavers');                   // мужской туалет + коридорчик
- floorRect(46,1.5,50,11.5,C('#e2ded6'),'pavers');                    // кухня
- floorRect(50,1.5,55,11.5,C('#b08860'),'woodboards');                // кафе
- floorRect(55,11.5,58,14.5,C('#c9c4b8'),'pavers');                   // тамбур
+ floorRect(37,14.5,54.5,29.75,C('#a07a52'),'woodboards');
+ floorRect(32.5,14.5,37,29.75,C('#c9c4b8'),'pavers');
+ floorRect(32.5,29.75,36.5,32.25,C('#c9c4b8'),'pavers');
+ floorRect(32,1.5,37,14.5,C('#c9c4b8'),'pavers');
+ floorRect(37,12.5,55,14.5,C('#c9c4b8'),'pavers');
+ floorRect(37,1.5,44,8.5,C('#c8a678'),'woodboards');
+ floorRect(37,8.5,44,12.5,C('#d8d8d8'),'pavers');
+ floorRect(44,1.5,48,12.5,C('#e2ded6'),'pavers');
+ floorRect(48,1.5,55,12.5,C('#b08860'),'woodboards');
+ floorRect(55,12.5,58,14.5,C('#c9c4b8'),'pavers');
  // ---- наружные стены 3 м
- wallLine('x',33.75,55,1.5,H3,YEL,'plaster',[{a:41.5,b:43.5,win:[1.2,2.3]},{a:48.1,b:48.9,win:[1.3,2.2]},{a:36,b:37,win:[1.6,2.3]}]);
- wallLine('z',1.5,29.75,33.75,H3,YEL,'plaster',[{a:8.75,b:10.25},{a:18.5,b:20.5,win:[1.0,2.3]},{a:25,b:27,win:[1.0,2.3]}]);
- openLeaf('z',8.75,10.25,33.75,1);
- wallLine('z',1.5,11.5,55,H3,YEL,'plaster',[{a:3,b:4,win:[1.0,2.2]},{a:7.5,b:8.5,win:[1.0,2.2]}]);
- wallLine('x',55,58,11.5,H3,YEL,'plaster',[{a:56,b:57}]);openLeaf('x',56,57,11.5,1);
- wallLine('z',11.5,14.5,58,H3,YEL,'plaster',[]);
- // цоколь
- for(const [a,b,c,d] of [[33.7,1.45,55.05,1.5],[33.7,1.5,33.75,29.75],[55,1.5,55.05,11.5]])addBox(a,0,b,c,0.4,d,BASE);
+ wallLine('x',32,55,1.5,H3,YEL,'plaster',[{a:34,b:35,win:[1.6,2.3]},{a:39.5,b:41.5,win:[1.2,2.3]},{a:45.75,b:46.25,win:[1.3,2.2]}]);
+ wallLine('z',1.5,14.5,32,H3,YEL,'plaster',[{a:8.75,b:10.25}]);openLeaf('z',8.75,10.25,32,1);
+ wallLine('z',1.5,12.5,55,H3,YEL,'plaster',[{a:3,b:4,win:[1.0,2.2]},{a:7.5,b:8.5,win:[1.0,2.2]}]);
+ wallLine('x',55,58,12.5,H3,YEL,'plaster',[{a:56,b:57}]);openLeaf('x',56,57,12.5,1);
+ wallLine('z',12.5,14.5,58,H3,YEL,'plaster',[]);
+ wallLine('z',14.5,29.75,32.5,H3,YEL,'plaster',[{a:18.5,b:20.5,win:[1.0,2.3]},{a:25,b:27,win:[1.0,2.3]}]);
+ wallLine('x',32,32.5,14.5,H3,YEL,'plaster',[]);
+ for(const [a,b,c,d] of [[31.95,1.45,55.05,1.5],[31.95,1.5,32,14.5],[32.45,14.5,32.5,29.75],[55,1.5,55.05,12.5]])addBox(a,0,b,c,0.4,d,BASE);
  // предбанник
- wallLine('x',33.5,36.5,32.25,2.8,YEL,'plaster',[{a:34.5,b:35.5}]);
- wallLine('z',29.75,32.25,33.5,2.8,YEL,'plaster',[{a:30.4,b:31.6,win:[1.0,2.1]}]);
+ wallLine('x',32.5,36.5,32.25,2.8,YEL,'plaster',[{a:34,b:35}]);
+ wallLine('z',29.75,32.25,32.5,2.8,YEL,'plaster',[{a:30.4,b:31.6,win:[1.0,2.1]}]);
  wallLine('z',29.75,32.25,36.5,2.8,YEL,'plaster',[{a:30.4,b:31.6,win:[1.0,2.1]}]);
- openLeaf('x',34.5,35.5,32.25,-1);
- addBox(34.2,0,32.25,35.8,0.15,33.2,C('#9a958a'),WALK,'concrete');
- flatRoof(33.4,29.7,36.6,32.35,2.8);room(33.5,29.75,36.5,32.25,2.8,'Предбанник');light(35,31,2.8,5);
- // западный коридор: стена к залу (x=37) — 4 м, юг — дверь в предбанник
- wallLine('x',33.75,37,29.75,H3,YEL,'plaster',[{a:34.5,b:35.5}]);
- wallLine('x',33.75,37,14.5,H3,WALLIN,'plaster',[{a:34,b:35}]);
- wallLine('z',14.5,18,35.5,H3,WALLIN,'plaster',[]);wallLine('x',35.5,37,18,H3,WALLIN,'plaster',[]); // каморка-кладовая (закрыта)
- flatRoof(33.65,14.5,37,29.85,H3);room(33.75,14.5,37,29.75,H3,'Коридор');light(35.4,22,3,8);light(35.4,27,3,6);
- for(const z of [21.5,26])ceilLamp(35.4,z);
- // северный блок
- wallLine('z',1.5,12.5,39,H3,WALLIN,'plaster',[]);
- // туалет (общий) с 3 кабинками
- wallLine('x',33.75,39,5.05,H3,WALLIN,'plaster',[{a:34.5,b:35.5}]);openLeaf('x',34.5,35.5,5.05,-1);
- for(const x of [34.25,35.75,37.25,38.75])addBox(x-0.03,0,1.5,x+0.03,2.0,3.25,C('#7aa0b8'),SOLID);
- for(const x of [34.25,35.75,37.25])addBox(x+0.05,0.1,3.22,x+0.72,2.0,3.27,C('#7aa0b8'),SOLID);
- for(const x of [35,36.5,38]){addBox(x-0.2,0,1.6,x+0.2,0.42,2.1,C('#f4f4f4'),LOW);blob(x,0.45,1.95,0.2,0.05,0.24,C('#f4f4f4'),SMOOTH,8,4);}
- cabinet(36.2,4.3,38.8,4.75,0.85,C('#d9d4ca'));for(const x of [36.9,38.1]){cyl([x,0.85,4.5],[x,0.82,4.5],0.2,C('#f4f4f4'),SMOOTH,12);cyl([x,0.85,4.68],[x,1.05,4.68],0.015,C('#ccc'),SMOOTH,5);}
- addBox(36.2,1.2,4.98,38.8,1.9,5.0,C('#c9d6de'));
- HIDES.push({x:36.5,z:2.3,eye:1.1,yaw:Math.PI,name:'кабинка туалета',out:[36.5,3.75]});
- // перегородки «бар» в коридоре, зеркала, шкаф
- addBox(36.25,0,5.3,36.75,1.1,9,C('#7a5a3a'),LOW,'woodboards');addBox(36.2,1.1,5.3,36.8,1.15,9,C('#d9c9a8'));
- addBox(36.5,0,8.85,38.5,1.1,9.15,C('#7a5a3a'),LOW,'woodboards');addBox(36.5,1.1,8.8,38.5,1.15,9.2,C('#d9c9a8'));
- for(const z of [7,12])addBox(33.88,0.9,z-0.5,33.9,2.0,z+0.5,C('#c9d6de'));
- cabinet(37.0,5.15,38.9,5.9,1.9,C('#8a6a4a'),['x',1]);
- room(33.75,1.5,55,14.5,H3,'Северное крыло');
- // танцевальная (запирается ключом)
- wallLine('x',39,46,9.25,H3,WALLIN,'plaster',[{a:44.5,b:45.5,noFrame:true}]);
- lockedDoor('x',44.5,45.5,9.25,'танцевальная');
- addBox(39.12,0.3,2.25,39.14,2.4,7.75,C('#d6e2ea'));for(const z of [2.25,7.75])addBox(39.1,0.3,z-0.04,39.16,2.4,z+0.04,C('#888'));
- addBox(39.12,1.0,2.25,39.2,1.05,7.75,C('#b0b0b0')); // балетный станок
- wardrobe(45.0,1.6,45.95,3.4,C('#7a5636'),-Math.PI/2);
- cyl([40,0,8.95],[40,1.7,8.95],0.02,C('#555'),SMOOTH,5);cyl([44,0,8.95],[44,1.7,8.95],0.02,C('#555'),SMOOTH,5);cyl([40,1.7,8.95],[44,1.7,8.95],0.02,C('#555'),SMOOTH,5);
- for(let i=0;i<9;i++){const x=40.25+i*0.42;blob(x,1.25,8.95,0.17,0.42,0.12,C(['#c94b4b','#3b6fb6','#e2b04a','#2f2f2f','#7d63c9','#3fae6a','#d36bb0','#e8e4dc','#9b6a43'][i]),SMOOTH,7,5);}
- HIDES.push({x:42,z:8.6,eye:0.9,yaw:Math.PI,name:'за вешалкой',out:[42,7.6]});
- speaker(45.5,4.5,0.9,0);
- room(39,1.5,46,9.25,H3,'Танцевальная');light(42.5,5.5,3,8);ceilLamp(41,4);ceilLamp(44,7);
+ openLeaf('x',34,35,32.25,-1);
+ addBox(33.7,0,32.25,35.3,0.15,33.2,C('#9a958a'),WALK,'concrete');
+ flatRoof(32.4,29.7,36.6,32.35,2.8);room(32.5,29.75,36.5,32.25,2.8,'Предбанник');light(34.5,31,2.8,5);
+ // западный коридор
+ wallLine('x',32.5,37,29.75,H3,YEL,'plaster',[{a:34,b:35}]);
+ wallLine('x',32.5,37,14.5,H3,WALLIN,'plaster',[{a:33,b:34}]);
+ wallLine('z',14.5,18,35.5,H3,WALLIN,'plaster',[]);wallLine('x',35.5,37,18,H3,WALLIN,'plaster',[]);
+ flatRoof(32.4,14.5,37,29.85,H3);room(32.5,14.5,37,29.75,H3,'Коридор');light(34.3,22,3,8);light(34.3,27,3,6);
+ for(const z of [21.5,26])ceilLamp(34.3,z);
+ // северный блок: стены
+ wallLine('z',1.5,12.5,37,H3,WALLIN,'plaster',[]);
+ // туалет с 3 кабинками
+ wallLine('x',32,37,5.0,H3,WALLIN,'plaster',[{a:34.5,b:35.5}]);openLeaf('x',34.5,35.5,5.0,-1);
+ for(const x of [32.25,33.75,35.25,36.75])addBox(x-0.03,0,1.5,x+0.03,2.0,3.25,C('#7aa0b8'),SOLID);
+ for(const x of [32.25,33.75,35.25])addBox(x+0.05,0.1,3.22,x+0.72,2.0,3.27,C('#7aa0b8'),SOLID);
+ for(const x of [33,34.5,36]){addBox(x-0.2,0,1.6,x+0.2,0.42,2.1,C('#f4f4f4'),LOW);blob(x,0.45,1.95,0.2,0.05,0.24,C('#f4f4f4'),SMOOTH,8,4);}
+ cabinet(35.6,5.1,37.0,5.55,0.85,C('#d9d4ca'));for(const x of [35.95,36.65]){cyl([x,0.85,5.3],[x,0.82,5.3],0.18,C('#f4f4f4'),SMOOTH,12);cyl([x,0.85,5.15],[x,1.05,5.15],0.015,C('#ccc'),SMOOTH,5);}
+ addBox(35.6,1.2,5.12,37.0,1.9,5.14,C('#c9d6de'));
+ HIDES.push({x:34.5,z:2.3,eye:1.1,yaw:Math.PI,name:'кабинка туалета',out:[34.5,4.3]});
+ // перегородки «бар», зеркала, шкаф
+ addBox(34.35,0,6.0,34.65,1.1,9,C('#7a5a3a'),LOW,'woodboards');addBox(34.3,1.1,6.0,34.7,1.15,9,C('#d9c9a8'));
+ addBox(34.5,0,8.85,36.5,1.1,9.15,C('#7a5a3a'),LOW,'woodboards');addBox(34.5,1.1,8.8,36.5,1.15,9.2,C('#d9c9a8'));
+ for(const z of [7,12])addBox(32.12,0.9,z-0.5,32.14,2.0,z+0.5,C('#c9d6de'));
+ cabinet(35.25,8.35,36.75,8.8,1.9,C('#8a6a4a'),['x',-1]);
+ // танцевальная (ключ)
+ wallLine('x',37,44,8.5,H3,WALLIN,'plaster',[{a:42.5,b:43.5,noFrame:true}]);
+ lockedDoor('x',42.5,43.5,8.5,'танцевальная');
+ addBox(37.12,0.3,2.25,37.14,2.4,7.75,C('#d6e2ea'));for(const z of [2.25,7.75])addBox(37.1,0.3,z-0.04,37.16,2.4,z+0.04,C('#888'));
+ addBox(37.12,1.0,2.25,37.2,1.05,7.75,C('#b0b0b0'));
+ wardrobe(43.0,1.65,43.95,3.25,C('#7a5636'),-Math.PI/2);
+ cyl([38,0,8.2],[38,1.7,8.2],0.02,C('#555'),SMOOTH,5);cyl([42,0,8.2],[42,1.7,8.2],0.02,C('#555'),SMOOTH,5);cyl([38,1.7,8.2],[42,1.7,8.2],0.02,C('#555'),SMOOTH,5);
+ for(let i=0;i<9;i++){const x=38.25+i*0.42;blob(x,1.25,8.2,0.17,0.42,0.12,C(['#c94b4b','#3b6fb6','#e2b04a','#2f2f2f','#7d63c9','#3fae6a','#d36bb0','#e8e4dc','#9b6a43'][i]),SMOOTH,7,5);}
+ HIDES.push({x:40,z:7.95,eye:0.9,yaw:Math.PI,name:'за вешалкой',out:[40,7.0]});
+ speakerY(43.5,5,0,0.9,-1);
+ room(37,1.5,44,8.5,H3,'Танцевальная');light(40.5,5,3,8);ceilLamp(39,3.5);ceilLamp(42,6.5);
  // мужской туалет и коридорчик
- wallLine('x',39,44.25,11.5,H3,WALLIN,'plaster',[]);
- wallLine('z',9.25,11.5,44.25,H3,WALLIN,'plaster',[{a:10,b:11}]);openLeaf('z',10,11,44.25,-1);
- for(const x of [40,41,42])addBox(x-0.18,0.4,9.4,x+0.18,1.1,9.65,C('#f4f4f4'));
- cabinet(42.6,9.35,43.9,9.8,0.85,C('#d9d4ca'));cyl([43.25,0.85,9.6],[43.25,0.82,9.6],0.18,C('#f4f4f4'),SMOOTH,12);
- // кухня (запирается ключом) и кладовка
- wallLine('z',1.5,11.5,46,H3,WALLIN,'plaster',[]);
- wallLine('x',46,48,9.5,H3,WALLIN,'plaster',[]);
- wallLine('z',9.5,11.5,48,H3,WALLIN,'plaster',[{a:10.1,b:11}]);openLeaf('z',10.1,11,48,1);
- wallLine('x',46,50,11.5,H3,WALLIN,'plaster',[{a:48.6,b:49.6,noFrame:true}]);lockedDoor('x',48.6,49.6,11.5,'кухня');
- wallLine('z',1.5,11.5,50,H3,WALLIN,'plaster',[{a:2.5,b:3.5,noFrame:true}]);lockedDoor('z',2.5,3.5,50,'кухня',C('#f2f0ea'));
- cabinet(46.1,1.75,46.95,9.25,0.88,C('#e8e4da'),['z',1]);addBox(46.05,0.88,1.7,47.0,0.92,9.3,C('#5a5a5e'));
- addBox(46.08,1.4,1.75,46.4,2.1,9.25,C('#e8e4da')); // навесные шкафы
- // газовая плита
- addBox(46.15,0.92,4.7,46.85,0.95,5.3,C('#1a1a1a'));for(const [dx,dz] of [[0.18,0.15],[0.18,-0.15],[-0.18,0.15],[-0.18,-0.15]])cyl([46.5+dx,0.95,5+dz],[46.5+dx,0.97,5+dz],0.08,C('#444'),SMOOTH,10);
- // холодильники
- addBox(49.2,0,5.25,49.9,1.9,5.95,C('#f2f2f0'),SOLID);addBox(49.18,1.2,5.3,49.2,1.85,5.9,C('#ddd'));cyl([49.17,1.0,5.85],[49.17,1.6,5.85],0.015,C('#999'),SMOOTH,5);
- addBox(49.25,0,4.55,49.9,0.9,5.15,C('#f2f2f0'),SOLID);
- // раковина, столик, кастрюли
- cabinet(47.0,8.6,48.0,9.2,0.88,C('#e8e4da'));cyl([47.25,0.9,8.9],[47.25,0.85,8.9],0.16,C('#ccc'),SMOOTH,10);cyl([47.75,0.9,8.9],[47.75,0.85,8.9],0.16,C('#ccc'),SMOOTH,10);cyl([47.5,0.9,9.1],[47.5,1.15,9.0],0.015,C('#bbb'),SMOOTH,5);
- roundTable(48.5,2.3,0.35,0.75,C('#e2dccf'));
- for(const [x,z,r] of [[46.5,3,0.13],[46.6,7,0.11]]){cyl([x,0.92,z],[x,1.12,z],r,C('#9a9a9e'),SMOOTH,12,true);}
- shelf(46.1,9.65,47.9,9.95,1.9,C('#8a6a4a'));HIDES.push({x:46.4,z:10.9,eye:1.3,yaw:Math.PI/2,name:'кладовка',out:[47.4,10.8]});
- room(46,1.5,50,11.5,H3,'Кухня');light(48,5,3,7);ceilLamp(48,4);ceilLamp(48.5,8);
+ wallLine('x',37,42,12.5,H3,WALLIN,'plaster',[]);
+ wallLine('z',8.5,12.5,42,H3,WALLIN,'plaster',[{a:10.5,b:11.5}]);openLeaf('z',10.5,11.5,42,-1);
+ for(const x of [38,39,40])addBox(x-0.18,0.4,8.65,x+0.18,1.1,8.9,C('#f4f4f4'));
+ cabinet(40.4,8.6,41.8,9.05,0.85,C('#d9d4ca'));cyl([41.1,0.85,8.85],[41.1,0.82,8.85],0.18,C('#f4f4f4'),SMOOTH,12);
+ // кухня (ключ) и кладовка
+ wallLine('z',1.5,12.5,44,H3,WALLIN,'plaster',[]);
+ wallLine('x',44,46,9.5,H3,WALLIN,'plaster',[]);
+ wallLine('z',9.5,12.5,46,H3,WALLIN,'plaster',[{a:10.6,b:11.5}]);openLeaf('z',10.6,11.5,46,1);
+ wallLine('x',44,48,12.5,H3,WALLIN,'plaster',[{a:46.5,b:47.5,noFrame:true}]);lockedDoor('x',46.5,47.5,12.5,'кухня');
+ wallLine('z',1.5,12.5,48,H3,WALLIN,'plaster',[{a:3,b:4,noFrame:true}]);lockedDoor('z',3,4,48,'кухня',C('#f2f0ea'));
+ cabinet(44.1,1.75,44.95,8.6,0.88,C('#e8e4da'),['z',1]);addBox(44.05,0.88,1.7,45.0,0.92,8.65,C('#5a5a5e'));
+ addBox(44.08,1.4,1.75,44.4,2.1,8.6,C('#e8e4da'));
+ addBox(46.2,0,4.7,46.8,0.9,5.3,C('#e8e8e8'),LOW);addBox(46.2,0.9,4.7,46.8,0.93,5.3,C('#1a1a1a'));for(const [dx,dz] of [[0.14,0.14],[0.14,-0.14],[-0.14,0.14],[-0.14,-0.14]])cyl([46.5+dx,0.93,5+dz],[46.5+dx,0.95,5+dz],0.07,C('#444'),SMOOTH,10);
+ addBox(46.18,0.5,4.72,46.2,0.8,5.28,C('#222'));
+ addBox(47.25,0,5.75,47.9,1.9,6.4,C('#f2f2f0'),SOLID);addBox(47.23,1.2,5.8,47.25,1.85,6.35,C('#ddd'));cyl([47.22,1.0,6.3],[47.22,1.6,6.3],0.015,C('#999'),SMOOTH,5);
+ addBox(47.3,0,5.05,47.9,0.9,5.65,C('#f2f2f0'),SOLID);
+ cabinet(45.0,8.75,46.0,9.3,0.88,C('#e8e4da'));cyl([45.25,0.9,9.0],[45.25,0.85,9.0],0.16,C('#ccc'),SMOOTH,10);cyl([45.75,0.9,9.0],[45.75,0.85,9.0],0.16,C('#ccc'),SMOOTH,10);cyl([45.5,0.9,9.2],[45.5,1.15,9.1],0.015,C('#bbb'),SMOOTH,5);
+ roundTable(46.2,2.3,0.35,0.75,C('#e2dccf'));
+ for(const [x,z,r] of [[44.5,3,0.13],[44.6,7,0.11]])cyl([x,0.92,z],[x,1.12,z],r,C('#9a9a9e'),SMOOTH,12,true);
+ shelf(44.1,9.65,45.9,9.95,1.9,C('#8a6a4a'));HIDES.push({x:44.4,z:12.0,eye:1.3,yaw:Math.PI/2,name:'кладовка',out:[45.4,11.3]});
+ room(44,1.5,48,12.5,H3,'Кухня');light(46,5,3,7);ceilLamp(46,4);ceilLamp(47,10.5);
  // кафе
- wallLine('x',50,55,11.5,H3,WALLIN,'plaster',[{a:53.5,b:54.5}]);openLeaf('x',53.5,54.5,11.5,-1);
- addBox(51.85,0,1.5,52.15,1.05,3.5,C('#6a4a32'),LOW,'woodboards');addBox(51,0,3.35,52.15,1.05,3.65,C('#6a4a32'),LOW,'woodboards');addBox(50.9,1.05,1.5,52.2,1.1,3.7,C('#d9c9a8'));
- addBox(50.2,0,1.6,51.7,0.9,2.2,C('#4a3a2a'),LOW);addBox(50.5,0.9,1.75,50.9,1.35,2.1,C('#222'));blob(50.7,1.4,1.95,0.06,0.04,0.06,C('#666'),SMOOTH,6,4); // кофемашина
- for(const [x,z] of [[54,3.5],[54,6],[54,8.5],[51,10.5],[51,8.5]]){table(x-0.75,z-0.35,x+0.75,z+0.35,0.74,C('#e2d6c0'));chair(x-0.4,z-0.65,0,C('#6a4a32'));chair(x+0.4,z-0.65,0,C('#6a4a32'));chair(x-0.4,z+0.65,Math.PI,C('#6a4a32'));chair(x+0.4,z+0.65,Math.PI,C('#6a4a32'));}
- HIDES.push({x:54,z:6,eye:0.55,yaw:-Math.PI/2,name:'под столом',out:[52.9,6]});
- addBox(50.15,1.5,6,50.17,2.3,8,C('#2a2a2a'));for(let i=0;i<4;i++)addBox(50.18,2.15-i*0.16,6.2,50.19,2.18-i*0.16,6.2+rand(0.8,1.5),C('#f4f0e0')); // меловая доска меню
- room(50,1.5,55,11.5,H3,'Кафе');light(52.5,6.5,3,8);ceilLamp(52,4);ceilLamp(53,9);
+ wallLine('x',48,55,12.5,H3,WALLIN,'plaster',[{a:53.5,b:54.5}]);openLeaf('x',53.5,54.5,12.5,-1);
+ addBox(50.35,0,1.5,50.65,1.05,5.5,C('#6a4a32'),LOW,'woodboards');addBox(49.5,0,5.35,50.65,1.05,5.65,C('#6a4a32'),LOW,'woodboards');addBox(49.4,1.05,1.5,50.7,1.1,5.7,C('#d9c9a8'));
+ addBox(48.2,0,1.6,49.7,0.9,2.2,C('#4a3a2a'),LOW);addBox(48.5,0.9,1.75,48.9,1.35,2.1,C('#222'));blob(48.7,1.4,1.95,0.06,0.04,0.06,C('#666'),SMOOTH,6,4);
+ for(const [x,z] of [[53.5,3.5],[53.5,6],[53.5,8.5],[49.6,10.5],[49.6,8.5]]){table(x-0.75,z-0.35,x+0.75,z+0.35,0.74,C('#e2d6c0'));chair(x-0.4,z-0.65,0,C('#6a4a32'));chair(x+0.4,z-0.65,0,C('#6a4a32'));chair(x-0.4,z+0.65,Math.PI,C('#6a4a32'));chair(x+0.4,z+0.65,Math.PI,C('#6a4a32'));}
+ HIDES.push({x:53.5,z:6,eye:0.55,yaw:-Math.PI/2,name:'под столом',out:[52.3,6]});
+ addBox(48.15,1.5,6.5,48.17,2.3,8.5,C('#2a2a2a'));for(let i=0;i<4;i++)addBox(48.18,2.15-i*0.16,6.7,48.19,2.18-i*0.16,6.7+rand(0.8,1.5),C('#f4f0e0'));
+ room(48,1.5,55,12.5,H3,'Кафе');light(51.5,7,3,8);ceilLamp(51,4);ceilLamp(52,9.5);
  // главный коридор и тамбур
- light(46,13,3,9);light(41,13,3,6);light(56.5,13,3,5);for(const x of [41,46,51,56.5])ceilLamp(x,13);
+ light(46,13.5,3,9);light(40,13.5,3,6);light(56.5,13.5,3,5);for(const x of [40,46,51,56.5])ceilLamp(x,13.5);
  shutDoor('x',56.5,57.5,14.5,C('#8a7a6a'));
- flatRoof(33.65,1.4,55.1,14.5,H3);flatRoof(55,11.4,58.1,14.5,H3);room(55,11.5,58,14.5,H3,'Тамбур');
- for(let i=0;i<4;i++)addBox(57.5,0.1+i*0.3,12,57.95,0.12+i*0.3,14,C('#7a5a3a')); // обувница
- // ---- ЗАЛ: стены 4 м, двускатный потолок до 20 м
- const HW=C('#f2ece2');
+ for(let i=0;i<4;i++)addBox(57.5,0.1+i*0.3,12.8,57.95,0.12+i*0.3,14.3,C('#7a5a3a'));
+ // потолок северного блока и косая крыша
+ addBox(32,2.95,1.5,55,3.0,14.5,CEIL);addCol(32,1.5,55,14.5,2.95,3.0,SEE);
+ slab([[31.8,3.2,1.25],[55.2,3.2,1.25],[55.2,3.92,14.55],[31.8,3.92,14.55]],RED,'roof',0.18);
+ tri2([32,2.98,1.5],[32,2.98,14.5],[32,3.85,14.5],YEL,'plaster',0.2,'x');tri2([55,2.98,1.5],[55,2.98,14.5],[55,3.85,14.5],YEL,'plaster',0.2,'x');
+ addBox(32,2.98,14.4,37,3.9,14.6,YEL);
+ cyl([31.8,3.05,1.2],[55.2,3.05,1.2],0.07,C('#7a2a30'),SMOOTH,8);for(const x of [32.2,54.8])cyl([x,3.05,1.2],[x,0.15,1.2],0.055,C('#7a2a30'),SMOOTH,8);
+ room(32,1.5,55,14.5,H3,'Северное крыло');
+ flatRoof(55,12.4,58.1,14.5,H3);room(55,12.5,58,14.5,H3,'Тамбур');
+ // ---- ЗАЛ: стены 4 м, двускатная крыша до 12 м, башенка
+ const HW=C('#f2ece2'),HR=8,HZM=22.125,HHD=7.625;
  wallLine('x',37,58.5,14.5,4,HW,'plaster',[{a:50.5,b:51.5},{a:56.5,b:57.5,noFrame:true}]);openLeaf('x',50.5,51.5,14.5,-1);
  wallLine('z',14.5,29.75,37,4,HW,'plaster',[{a:26.25,b:28.75},{a:19.25,b:20.75}]);
  addBox(36.95,0.02,26.3,37.05,2.08,27.5,C('#c9b28a'));openLeaf('z',27.5,28.75,37,1);openLeaf('z',19.25,20.75,37,1);
  wallLine('x',37,54.5,29.75,4,YEL,'plaster',[{a:43,b:44,win:[1.0,3.0]},{a:47.5,b:48.5,win:[1.0,3.0]}],0.25);
  wallLine('x',54.5,58.5,29.75,4,YEL,'plaster',[{a:56,b:57,win:[1.2,2.4]}],0.25);
- wallLine('z',14.5,29.75,58.5,4,YEL,'plaster',[{a:24.3,b:25.2,win:[1.2,2.2]}]);
- wallLine('z',14.5,29.75,54.5,4,HW,'plaster',[{a:28.0,b:28.9,noFrame:true}]);shutDoor('z',28.0,28.9,54.5,C('#6a4a32'));
- wallLine('x',54.5,58.5,24,4,HW,'plaster',[]);
+ wallLine('z',14.5,29.75,58.5,4,YEL,'plaster',[{a:24,b:25,win:[1.2,2.2]}]);
+ wallLine('z',14.5,29.75,54.5,4,HW,'plaster',[]);
+ wallLine('x',54.5,58.5,24,3,HW,'plaster',[]);
  addBox(36.95,0,29.7,58.55,0.4,29.85,BASE);
- // крыша зала: снаружи красная, изнутри деревянный свод
- gableRoof(37,14.5,58.5,29.75,4,16,0.08,false,RED,'roof',HW,'plaster',{pipes:false});for(const x of [37.3,58.2])cyl([x,3.75,29.9],[x,0.15,29.9],0.055,C('#7a2a30'),SMOOTH,8);
- {const zm=22.125,hd=7.625,k=16/hd,o=0.22,he=4-0.0,hr=20;
-  slab([[37.05,he-o,14.55],[58.45,he-o,14.55],[58.45,hr-o*1.2,zm],[37.05,hr-o*1.2,zm]],C('#c9a77a'),'woodboards',0.04);
-  slab([[37.05,hr-o*1.2,zm],[58.45,hr-o*1.2,zm],[58.45,he-o,29.7],[37.05,he-o,29.7]],C('#c9a77a'),'woodboards',0.04);
-  for(const x of [40.5,45,49.5,53.5]){addBox(x-0.12,6.2,14.6,x+0.12,6.45,29.65,C('#6a4a2a'));for(const s of [-1,1]){const z0=s<0?14.6:29.65;cyl([x,4,z0],[x,hr-0.6,zm],0.11,C('#6a4a2a'),SMOOTH,6);}}
-  for(const x of [41,46,51]){cyl([x,6.3,zm],[x,10,zm],0.01,C('#222'),SMOOTH,4);cyl([x,6.0,zm],[x,6.3,zm],0.35,C('#e8d9b0'),SMOOTH,12,true,null,0.15);LAMPS_IN.push([x,6.0,zm]);}}
- room(37,14.5,58.5,29.75,4,'Главный зал',16);light(42,18,7,11);light(42,26,7,11);light(50,22,7,11);light(46,22,7,10);
- // сцена 0.5 м
- const ST=C('#5a3e2a');
- addBox(49.5,0,16.25,54.5,0.5,29.75,ST,WALK,'woodboards');addBox(52.95,0,14.5,54.5,0.5,16.25,ST,WALK,'woodboards');
- addBox(49.45,0,16.25,49.5,0.5,29.75,C('#2a1d14'));
- for(const z0 of [26.5,19]){addBox(48.75,0,z0,49.5,0.25,z0+2,ST,WALK,'woodboards');}
+ gableRoof(37,14.5,58.5,29.75,4,HR,0.15,false,RED,'roof',HW,'plaster',{pipes:false});
+ for(const x of [37.3,58.2])cyl([x,3.75,29.95],[x,0.15,29.95],0.055,C('#7a2a30'),SMOOTH,8);
+ // стена зал/каморка до самого потолка (щипец)
+ tri2([54.5,3.99,14.6],[54.5,3.99,29.65],[54.5,4+HR-0.25,HZM],HW,'plaster',0.2,'x');
+ {const o=0.2,hr=4+HR;
+  slab([[37.05,4-o,14.55],[54.4,4-o,14.55],[54.4,hr-o*1.3,HZM],[37.05,hr-o*1.3,HZM]],C('#c9a77a'),'woodboards',0.04);
+  slab([[37.05,hr-o*1.3,HZM],[54.4,hr-o*1.3,HZM],[54.4,4-o,29.7],[37.05,4-o,29.7]],C('#c9a77a'),'woodboards',0.04);
+  const tieY=7.2,dz=(tieY-4+0.3)/HR*HHD;
+  for(const x of [40.5,45,49.5]){addBox(x-0.12,tieY-0.12,14.5+dz,x+0.12,tieY+0.12,29.75-dz,C('#6a4a2a'));for(const s of [-1,1]){const z0=s<0?14.6:29.65;cyl([x,4,z0],[x,hr-0.45,HZM],0.11,C('#6a4a2a'),SMOOTH,6);}}
+  for(const x of [41,46,51]){cyl([x,5.6,HZM],[x,hr-0.4,HZM],0.01,C('#222'),SMOOTH,4);cyl([x,5.3,HZM],[x,5.6,HZM],0.35,C('#e8d9b0'),SMOOTH,12,true,null,0.15);LAMPS_IN.push([x,5.3,HZM]);}}
+ room(37,14.5,54.5,29.75,4,'Главный зал',HR);light(42,18,6,11);light(42,26,6,11);light(50,22,6,11);light(46,22,6,10);
+ // каморка (закрыта): потолок 3 м, внутри шкаф, стол, коробки
+ addBox(54.5,2.95,14.5,58.5,3.0,29.75,CEIL);addCol(54.5,14.5,58.5,29.75,2.95,3.0,SEE);
+ addBox(54.37,1.0,28.0,54.39,3.08,28.9,C('#6a4a32'));addBox(54.35,1.0,27.92,54.4,3.16,28.0,FRAME);addBox(54.35,1.0,28.9,54.4,3.16,28.98,FRAME);addBox(54.35,3.08,27.92,54.4,3.16,28.98,FRAME);addBox(54.33,2.0,28.75,54.37,2.06,28.85,C('#c9c9c9'));
+ wallLine('x',54.5,58.5,25.5,3,HW,'plaster',[{a:55.25,b:56.0,noFrame:true}]);
+ addBox(54.6,0,25.75,55.5,2.0,27.25,C('#6a4a32'),SOLID);table(57.5,26.5,58.4,29.5,0.75,C('#5a4330'));
+ for(let i=0;i<3;i++)cardboard(57.3+i*0.35,0,24.5,0.32,0.3+i*0.1,0.4);
+ room(54.5,14.5,58.5,29.75,3,'Каморка');
+ // башенка на коньке: арочные окна, шпиль, крест
+ {const tx=50,tz=HZM,b=1.0,ye=4+HR-b*HR/HHD-0.05,y0=4+HR+0.02,y1=y0+2.2,TWc=C('#f2efe8');
+  addBox(tx-b,y0,tz-b,tx+b,y1,tz+b,TWc,null,'plaster');
+  for(const zz of [tz-b+0.02,tz+b-0.02])addBox(tx-b,ye,zz-0.02,tx+b,y0+0.01,zz+0.02,TWc,null,'plaster');
+  for(const xx of [tx-b+0.02,tx+b-0.02]){tri2([xx,ye,tz-b],[xx,y0+0.01,tz-b],[xx,y0+0.01,tz],TWc,'plaster',0.04,'x');tri2([xx,ye,tz+b],[xx,y0+0.01,tz+b],[xx,y0+0.01,tz],TWc,'plaster',0.04,'x');}
+  for(const [s,c,w] of [['s',tx,tz+b],['n',tx,tz-b],['e',tz,tx+b],['w',tz,tx-b]])archWin(s,c,w,y0+0.35,0.9,1.3);
+  addBox(tx-b-0.12,y1,tz-b-0.12,tx+b+0.12,y1+0.12,tz+b+0.12,C('#e8e4dc'));
+  pyramid(tx,y1+0.12,tz,b+0.1,3.0,C('#6a1a1e'));
+  const cy=y1+3.1;addBox(tx-0.05,cy,tz-0.05,tx+0.05,cy+1.0,tz+0.05,C('#b8963a'));addBox(tx-0.05,cy+0.55,tz-0.32,tx+0.05,cy+0.65,tz+0.32,C('#b8963a'));
+  blob(tx,cy,tz,0.12,0.08,0.12,C('#e8e4dc'),SMOOTH,8,4);}
+ // сцена 1 м: белые бока, синий ковролин
+ const SW=C('#f2f0ea'),CAR=C('#2c4f9e');
+ addBox(49.5,0,16.25,54.5,0.98,29.75,SW);addBox(49.5,0.98,16.25,54.5,1.0,29.75,CAR,WALK);
+ addBox(52.95,0,14.5,54.5,0.98,16.25,SW);addBox(52.95,0.98,14.5,54.5,1.0,16.25,CAR,WALK);
+ addCol(49.5,16.25,54.5,29.75,0,0.98,{walk:true});
+ for(const z0 of [26.5,18]){for(let i=0;i<3;i++){const x0=49.5-0.3*(3-i);addBox(x0,0,z0,49.5,0.25*(i+1)-0.02,z0+2,SW);addBox(x0,0.25*(i+1)-0.02,z0,49.5,0.25*(i+1),z0+2,CAR,WALK);}}
  // барабанная: две стены + закруглённое стекло
- addBox(52,0.5,16.25,54.5,2.6,16.45,HW,SOLID,'plaster');addBox(54.3,0.5,16.25,54.5,2.6,18.75,HW,SOLID,'plaster');
+ addBox(52,1,16.25,54.5,3.1,16.45,HW,SOLID,'plaster');addBox(54.3,1,16.25,54.5,3.1,18.75,HW,SOLID,'plaster');
  {const cx=54.4,cz=16.4,R=2.35,N=10;for(let i=0;i<N;i++){const a0=Math.PI-i/N*Math.PI/2,a1=Math.PI-(i+1)/N*Math.PI/2;
    const x0=cx+Math.cos(a0)*R,z0=cz+Math.sin(a0)*R,x1=cx+Math.cos(a1)*R,z1=cz+Math.sin(a1)*R;
-   WINQ.push([[x0,0.55,z0],[x1,0.55,z1],[x1,2.6,z1],[x0,2.6,z0]]);cyl([x0,0.5,z0],[x0,2.65,z0],0.022,C('#bbb'),SMOOTH,5);}
-  addCol(52,16.25,54.5,18.75,0.5,2.6,{block:true});addBox(51.9,2.6,16.25,54.5,2.68,18.8,C('#bbb'));}
- // барабаны внутри
- for(const [x,z,r,h] of [[53.3,17.3,0.28,0.35],[52.8,17.6,0.15,0.25],[53.6,17.9,0.15,0.25],[53.8,17.0,0.18,0.5]]){cyl([x,0.5+0.35,z],[x,0.5+0.35+h,z],r,C('#8a1d1d'),SMOOTH,12);cyl([x,0.5+0.35+h,z],[x,0.5+0.36+h,z],r,C('#eee'),SMOOTH,12);}
- cyl([52.7,0.5,17.0],[52.7,1.5,17.0],0.01,C('#999'),SMOOTH,4);cyl([52.7,1.5,17.0],[52.7,1.51,17.0],0.22,C('#c9a23a'),SMOOTH,12);
- // пианино, микрофоны, колонки, крест
- {const px=53.6,pz=25.5;addBox(px-0.3,0.5,pz-1,px+0.3,1.75,pz+1,C('#111'),SOLID);addBox(px-0.55,1.15,pz-0.95,px-0.3,1.2,pz+0.95,C('#f2f2f2'));for(let k=0;k<26;k++)addBox(px-0.5,1.2,pz-0.93+k*0.072,px-0.35,1.23,pz-0.93+k*0.072+0.035,C('#111'));chair(px-0.9,pz,-Math.PI/2,C('#222'));}
- for(const z of [20.5,22.5,24.5])micStand(51,z);
- speaker(49.9,15,1.6,0);speaker(49.9,29.3,1.6,1);
- addBox(54.38,1.8,21.6,54.42,4.6,22.0,C('#f2efe6'));addBox(54.38,3.5,20.9,54.42,3.85,22.7,C('#f2efe6'));
- // стулья рядами (3 зоны, лицом к сцене)
+   WINQ.push([[x0,1.05,z0],[x1,1.05,z1],[x1,3.1,z1],[x0,3.1,z0]]);cyl([x0,1,z0],[x0,3.15,z0],0.022,C('#bbb'),SMOOTH,5);}
+  addCol(52,16.25,54.5,18.75,1,3.1,{block:true});addBox(51.9,3.1,16.25,54.5,3.18,18.8,C('#bbb'));}
+ for(const [x,z,r,h] of [[53.3,17.3,0.28,0.35],[52.8,17.6,0.15,0.25],[53.6,17.9,0.15,0.25],[53.8,17.0,0.18,0.5]]){cyl([x,1.35,z],[x,1.35+h,z],r,C('#8a1d1d'),SMOOTH,12);cyl([x,1.35+h,z],[x,1.36+h,z],r,C('#eee'),SMOOTH,12);}
+ cyl([52.7,1,17.0],[52.7,2,17.0],0.01,C('#999'),SMOOTH,4);cyl([52.7,2,17.0],[52.7,2.01,17.0],0.22,C('#c9a23a'),SMOOTH,12);
+ // синтезатор на X-стойке, клавишами к стене
+ {const sx=52.9,sz=25.5,Y=1.0,B=C('#141416');
+  for(const zz of [25.08,25.92]){addBox(sx-0.32,Y,zz-0.025,sx+0.32,Y+0.04,zz+0.025,B);}
+  cyl([sx,Y+0.04,25.1],[sx,Y+0.8,25.9],0.02,B,SMOOTH,6);cyl([sx,Y+0.04,25.9],[sx,Y+0.8,25.1],0.02,B,SMOOTH,6);cyl([sx,Y+0.42,25.5],[sx+0.02,Y+0.42,25.5],0.04,C('#333'),SMOOTH,8);
+  for(const zz of [25.15,25.85])addBox(sx-0.2,Y+0.8,zz-0.02,sx+0.2,Y+0.83,zz+0.02,B);
+  addBox(sx-0.17,Y+0.83,24.95,sx+0.15,Y+0.93,26.05,B,LOW);
+  addBox(sx+0.02,Y+0.86,25.02,sx+0.19,Y+0.9,25.98,C('#f2f2f0'));
+  for(let k=0;k<36;k++){const o=k%7;if(o===2||o===6)continue;const z=25.04+k*0.026;addBox(sx+0.08,Y+0.9,z,sx+0.17,Y+0.925,z+0.014,C('#111'));}
+  addBox(sx-0.15,Y+0.931,24.97,sx-0.02,Y+0.935,25.2,C('#262628'));addBox(sx-0.15,Y+0.931,25.8,sx-0.02,Y+0.935,26.03,C('#262628'));
+  addBox(sx-0.12,Y+0.931,25.4,sx-0.05,Y+0.937,25.6,C('#3a5a6a'));for(let k=0;k<8;k++)addBox(sx-0.02,Y+0.931,25.28+k*0.06,sx+0.01,Y+0.936,25.31+k*0.06,C('#555'));
+  cyl([sx-0.1,Y+0.93,25.75],[sx-0.1,Y+0.95,25.75],0.025,C('#333'),SMOOTH,10);}
+ for(const z of [20.5,22.5,24.5])micY(51,z,1);
+ speakerY(50.2,16.8,1,1.2,1);speakerY(50.2,29.2,1,1.2,-1);
+ addBox(54.38,2.3,21.9,54.42,5.1,22.3,C('#f2efe6'));addBox(54.38,4.0,21.2,54.42,4.35,23.0,C('#f2efe6'));
+ // стулья рядами
  const CH=C('#7a2c34');
  const rowsX=[];for(let x=39.6;x<=46.6;x+=0.88)rowsX.push(x);
  for(const [z0,z1] of [[15.6,19.1],[21.1,23.6],[25.0,28.0]])for(const x of rowsX){if(x<39.9&&z0===21.1)continue;for(let z=z0;z<=z1+0.01;z+=0.5)chair(x,z,-Math.PI/2,CH);addCol(x-0.25,z0-0.25,x+0.25,z1+0.25,0,0.95,LOW);}
  HIDES.push({x:46.6,z:17,eye:0.5,yaw:Math.PI/2,name:'между стульями',out:[47.6,17]});
- // стол с компьютером в конце зала
  {const x0=38,x1=39,z0=21.5,z1=24.5,DC=C('#3a2c22');
-  addBox(x0,0,z0,x1,0.75,z0+0.6,DC,SOLID);addBox(x0,0,z1-0.6,x1,0.75,z1,DC,SOLID); // тумбы
+  addBox(x0,0,z0,x1,0.75,z0+0.6,DC,SOLID);addBox(x0,0,z1-0.6,x1,0.75,z1,DC,SOLID);
   addBox(x0,0.72,z0,x1,0.77,z1,C('#5a4330'),SOLID);
   addBox(x0,0,z0,x1,0.92,z0+0.04,DC);addBox(x0,0,z1-0.04,x1,0.92,z1,DC);addBox(x1-0.04,0,z0,x1,0.92,z1,DC);
   addBox(38.55,0.77,22.6,38.62,1.25,23.4,C('#111'));cyl([38.62,0.77,23],[38.62,0.85,23],0.06,C('#222'),SMOOTH,8);addBox(38.2,0.77,22.6,38.4,0.79,23.4,C('#222'));
-  addBox(38.3,0.77,21.8,38.9,0.85,22.4,C('#2a2a2a'));for(let k=0;k<6;k++)addBox(38.35,0.85,21.85+k*0.09,38.85,0.87,21.88+k*0.09,C('#666')); // микшер
+  addBox(38.3,0.77,21.8,38.9,0.85,22.4,C('#2a2a2a'));for(let k=0;k<6;k++)addBox(38.35,0.85,21.85+k*0.09,38.85,0.87,21.88+k*0.09,C('#666'));
   chair(37.55,22.5,-Math.PI/2,C('#222'));chair(37.55,23.5,-Math.PI/2,C('#222'));}
- // баннер на южной стене у сцены
+ // баннер
  addBox(50,1.0,29.88,54.3,3.4,29.96,C('#f6f4ef'));addBox(49.9,0.95,29.86,54.4,1.02,30.0,C('#bdb8ae'));addBox(49.9,3.38,29.86,54.4,3.45,30.0,C('#bdb8ae'));
  for(let i=0;i<5;i++)addBox(50.3,3.0-i*0.3,29.96,50.3+rand(1.6,2.4),3.06-i*0.3,29.97,C('#3a3632'));
  addBox(52.8,1.2,29.96,54.0,3.1,29.98,C('#8a6a48'));addBox(52.6,2.0,29.96,53.1,2.7,29.98,C('#b48a5a'));
- // мини-ели у фасада
  for(const x of [41,51,55])conifer(x,31,1.4,false);
 
  // ================= ДВУХЭТАЖКА =================
  const TW=C('#ece0d8');
- building({x:10.5,z:32.75,w:18,d:11.5,h:6.6,wall:TW,floor:C('#8a8a86'),floorMat:'concrete',name:'Двухэтажка',lx:19.5,lz:38.5,gable:2.6,ceil:3.0,noWin:'nsew',
-  doors:[{s:'n',at:5.5,w:1.0},{s:'e',at:2.0,w:1.5},{s:'e',at:7.25,w:1.0},{s:'e',at:10.25,w:1.0}],lights:[]});
- ROOMR.push(0);rooms[rooms.length-1].h=3.0;
- addBox(10.75,3.0,33.0,28.25,3.2,44.0,C('#e8e4dc'),SEE);
- // окна
- for(const x of [17,20.5,23])rectWin('s',x,44.25,0.9,2.2,1.6,3);for(const x of [13,18.5,24])rectWin('s',x,44.25,3.7,3.6,1.5,3);
- for(const x of [19,24.5])rectWin('n',x,32.75,1.1,1.6,1.3,2);for(const x of [13,17,21,25])rectWin('n',x,32.75,4.1,1.4,1.3,2);
- rectWin('w',40,10.5,1.1,1.4,1.3,2);rectWin('e',37.5,28.5,3.8,1.2,1.1,2);
- // восточный фасад: полосы, табличка SAFE HOME на двери
- for(const zz of [33.6,37.1,42.0,44.0]){addBox(28.5,0.5,zz-0.25,28.55,6.6+(Math.min(zz-32.75,44.25-zz)/5.75)*2.6*0.9,zz+0.25,TERRA);}
- addBox(28.5,4.6,34,28.56,4.75,43,C('#f6f2ec'));addBox(28.5,5.1,34,28.56,5.25,43,C('#f6f2ec'));
- door3d('e',35.5,28.5,1.5,2.1,WHITE,{open:true});door3d('e',43.5,28.5,1.0,2.1,C('#6a7a8a'),{open:true});door3d('e',40.5,28.5,1.0,2.1,C('#5a6068'),{open:true});
- addBox(28.52,1.2,43.15,28.56,1.75,43.85,C('#d6a12a'));addBox(28.56,1.25,43.2,28.58,1.45,43.8,C('#b8222a'));addBox(28.56,1.5,43.25,28.58,1.7,43.75,C('#e6b440'));
- // юг: бетон, козырёк, кондиционер
- addBox(10.3,3.0,44.25,28.7,3.15,45.15,C('#8a2a36'),null,'roof');addBox(10.3,2.85,45.1,28.7,3.0,45.2,C('#6a1a26'));
- addBox(26.0,2.0,44.28,27.0,2.7,44.6,C('#e8e8e8'));addBox(26.2,2.1,44.6,26.8,2.6,44.62,C('#9a9a9a'));
- // тамбур «вход в средний класс» (снаружи с севера)
- wallLine('x',15.5,18.5,30.75,3,TW,'plaster',[]);wallLine('z',30.75,32.75,15.5,3,TW,'plaster',[]);wallLine('z',30.75,32.75,18.5,3,TW,'plaster',[{a:31.5,b:32.5}]);openLeaf('z',31.5,32.5,18.5,-1);
- floorRect(15.5,30.75,18.5,32.75,C('#8a8a86'),'concrete');flatRoof(15.4,30.65,18.6,32.8,3);room(15.5,30.75,18.5,32.75,3,'Тамбур класса');light(17,31.7,3,4);
- // внутренние стены 1 этажа
+ building({x:10.5,z:33.25,w:18,d:14.5,h:6.6,wall:TW,floor:C('#8a8a86'),floorMat:'concrete',name:'Двухэтажка',lx:19.5,lz:41,gable:2.6,ceil:3.0,noWin:'nsew',
+  doors:[{s:'n',at:5.5,w:1.0,h:2.1},{s:'e',at:1.5,w:1.5,h:2.1},{s:'e',at:9.25,w:1.0,h:2.1},{s:'e',at:12.75,w:1.0,h:2.1}],lights:[]});
+ rooms[rooms.length-1].h=3.0;
+ addBox(10.8,3.0,33.55,28.2,3.2,47.45,C('#e8e4dc'),SEE);
+ for(const x of [17,20.5,23])rectWin('s',x,47.75,0.9,2.2,1.6,3);for(const x of [13,18.5,24])rectWin('s',x,47.75,3.7,3.6,1.5,3);
+ rectWin('w',41.5,10.5,1.1,1.4,1.3,2);
+ for(const zz of [34.1,38.6,44.5,47.0]){addBox(28.5,0.5,zz-0.25,28.55,6.6+(Math.min(zz-33.25,47.75-zz)/7.25)*2.6*0.9,zz+0.25,TERRA);}
+ addBox(28.5,4.6,34.5,28.56,4.75,46.5,C('#f6f2ec'));addBox(28.5,5.1,34.5,28.56,5.25,46.5,C('#f6f2ec'));
+ door3d('e',35.5,28.5,1.5,2.1,WHITE,{open:true});door3d('e',46.5,28.5,1.0,2.1,C('#6a7a8a'),{open:true});door3d('e',43.0,28.5,1.0,2.1,C('#5a6068'),{open:true});
+ addBox(28.52,1.2,46.15,28.56,1.75,46.85,C('#d6a12a'));addBox(28.56,1.25,46.2,28.58,1.45,46.8,C('#b8222a'));addBox(28.56,1.5,46.25,28.58,1.7,46.75,C('#e6b440'));
+ addBox(10.3,3.0,47.75,28.7,3.15,48.65,C('#8a2a36'),null,'roof');addBox(10.3,2.85,48.6,28.7,3.0,48.7,C('#6a1a26'));
+ addBox(26.0,2.0,47.78,27.0,2.7,48.1,C('#e8e8e8'));addBox(26.2,2.1,48.1,26.8,2.6,48.12,C('#9a9a9a'));
+ door3d('n',16.5,33.25,1.0,2.1,WHITE,{open:true});
+ // тамбур «вход в средний класс»
+ wallLine('x',15.5,18.5,28.5,3,TW,'plaster',[]);wallLine('z',28.5,33.25,15.5,3,TW,'plaster',[]);wallLine('z',28.5,33.25,18.5,3,TW,'plaster',[{a:31.5,b:32.5}]);openLeaf('z',31.5,32.5,18.5,-1);
+ floorRect(15.5,28.5,18.5,33.25,C('#8a8a86'),'concrete');flatRoof(15.4,28.4,18.6,33.3,3);room(15.5,28.5,18.5,33.25,3,'Тамбур класса');light(17,30.8,3,4);
+ for(const x of [21,26])bushWild(x,30.5,0.9);
+ // внутренние стены
  const IW=C('#f0e8dc');
- wallLine('z',32.75,38,15.5,3,IW,'plaster',[]);                      // NW-часть навеса (закрыто)
- wallLine('x',10.5,15.5,38,3,IW,'plaster',[]);
- wallLine('x',15.5,28.5,38,3,IW,'plaster',[]);
- wallLine('z',32.75,38,21.4,3,IW,'plaster',[{a:34.5,b:35.5}]);openLeaf('z',34.5,35.5,21.4,1);
- wallLine('z',38,42.5,18,3,IW,'plaster',[]);
- wallLine('x',10.5,25.5,42.5,3,IW,'plaster',[{a:11.25,b:12.5},{a:22.9,b:23.9},{a:21.7,b:22.3,win:[1.0,1.8]}]);openLeaf('x',11.25,12.5,42.5,-1);openLeaf('x',22.9,23.9,42.5,-1);
- wallLine('z',38,42.5,25.5,3,IW,'plaster',[]);wallLine('x',25.5,28.5,42.5,3,IW,'plaster',[]); // будка
- shutDoor('x',12.5,13.5,32.75,C('#6a5a4a'));
- // мебель классов
+ wallLine('z',33.25,39,15,3,IW,'plaster',[]);
+ wallLine('x',10.5,15,39,3,IW,'plaster',[]);
+ wallLine('x',15,28.5,39,3,IW,'plaster',[]);
+ wallLine('z',33.25,39,22,3,IW,'plaster',[]);
+ wallLine('z',39,44.5,18,3,IW,'plaster',[]);
+ wallLine('x',10.5,26,44.5,3,IW,'plaster',[{a:11.25,b:12.75},{a:23,b:24},{a:21.75,b:22.25,win:[1.0,1.8]}]);openLeaf('x',11.25,12.75,44.5,-1);openLeaf('x',23,24,44.5,-1);
+ wallLine('z',39,44.5,26,3,IW,'plaster',[]);wallLine('x',26,28.5,44.5,3,IW,'plaster',[]);
+ shutDoor('x',12.5,13.5,33.25,C('#6a5a4a'));
+ // классы
  const KT=C('#e8a04a'),KC=[C('#3b82f6'),C('#e84a4a'),C('#3fbf6b'),C('#f2c12e')];
- for(const [x,z] of [[17,34.6],[19.6,34.6],[17,36.6],[19.6,36.6]]){table(x-0.6,z-0.35,x+0.6,z+0.35,0.6,KT);chair(x-0.3,z+0.6,Math.PI,KC[(x|0)%4]);chair(x+0.3,z+0.6,Math.PI,KC[((x|0)+1)%4]);}
- addBox(15.62,1.0,34,15.65,2.0,36.8,C('#2d4a3a'));                                   // доска
- for(const [x,z] of [[23.2,34.6],[25.8,34.6],[23.2,36.6]]){table(x-0.6,z-0.4,x+0.6,z+0.4,0.5,C('#f2c12e'));chair(x-0.35,z+0.6,Math.PI,KC[2]);chair(x+0.35,z+0.6,Math.PI,KC[0]);}
- addBox(25.0,0.01,36.0,27.4,0.02,37.7,C('#c94b8a'));for(const [x,z,c] of [[25.6,36.6,'#e84a4a'],[26.4,37.1,'#3b82f6'],[26.9,36.4,'#f2c12e']])blob(x,0.12,z,0.12,0.12,0.12,C(c),SMOOTH,8,5);
- HIDES.push({x:23.2,z:36.6,eye:0.45,yaw:0,name:'под детским столом',out:[23.2,35.5]});
- for(const [x,z] of [[20,39.5],[23,39.5]]){table(x-0.8,z-0.4,x+0.8,z+0.4,0.75,C('#8a6a4a'));chair(x-0.4,z+0.65,Math.PI,C('#333'));chair(x+0.4,z+0.65,Math.PI,C('#333'));}
- addBox(18.2,0,41.6,21,0.45,42.35,C('#3a4a6a'),LOW);addBox(18.2,0.45,42.15,21,0.85,42.35,C('#3a4a6a'));          // диван
- table(11,39,13,40,0.76,C('#6a4a32'));chair(12,40.5,Math.PI,C('#222'));shelf(15.2,38.2,17.8,38.55,1.9,C('#8a6a4a'));
- wardrobe(10.7,40.8,11.5,42.3,C('#6a4a32'),Math.PI/2);
+ for(const [x,z] of [[17,35.2],[19.8,35.2],[17,37.4],[19.8,37.4]]){table(x-0.6,z-0.35,x+0.6,z+0.35,0.6,KT);chair(x-0.3,z+0.6,Math.PI,KC[(x|0)%4]);chair(x+0.3,z+0.6,Math.PI,KC[((x|0)+1)%4]);}
+ addBox(15.12,1.0,34.5,15.15,2.0,37.5,C('#2d4a3a'));
+ for(const [x,z] of [[23.6,35.0],[26.2,35.0],[23.6,37.3]]){table(x-0.6,z-0.4,x+0.6,z+0.4,0.5,C('#f2c12e'));chair(x-0.35,z+0.6,Math.PI,KC[2]);chair(x+0.35,z+0.6,Math.PI,KC[0]);}
+ addBox(25.5,0.031,36.6,28.2,0.035,38.6,C('#c94b8a'));for(const [x,z,c] of [[26,37.2,'#e84a4a'],[26.9,37.8,'#3b82f6'],[27.5,37.0,'#f2c12e']])blob(x,0.12,z,0.12,0.12,0.12,C(c),SMOOTH,8,5);
+ HIDES.push({x:23.6,z:37.3,eye:0.45,yaw:0,name:'под детским столом',out:[23.6,36.2]});
+ for(const [x,z] of [[20,40.4],[23,40.4]]){table(x-0.8,z-0.4,x+0.8,z+0.4,0.75,C('#8a6a4a'));chair(x-0.4,z+0.65,Math.PI,C('#333'));chair(x+0.4,z+0.65,Math.PI,C('#333'));}
+ addBox(18.2,0,43.6,21,0.45,44.35,C('#3a4a6a'),LOW);addBox(18.2,0.45,44.15,21,0.85,44.35,C('#3a4a6a'));
+ table(11,40,13,41,0.76,C('#6a4a32'));chair(12,41.5,Math.PI,C('#222'));shelf(15.2,39.2,17.8,39.55,1.9,C('#8a6a4a'));
+ wardrobe(10.7,42.2,11.5,43.7,C('#6a4a32'),Math.PI/2);
  // будка Шааба
- table(26.2,38.2,27.9,38.8,0.75,C('#5b3d24'));chair(27,39.3,Math.PI,C('#222'));addBox(26.4,0.75,38.3,26.9,1.05,38.4,C('#111'));addBox(25.7,0,40.8,26.4,1.3,41.6,C('#30343a'),LOW);
- cyl([27.7,0,41.9],[27.7,0.9,41.9],0.015,C('#333'),SMOOTH,4);addBox(25.55,1.4,39,25.57,2.0,39.6,C('#c94b4b'));
- labels.push({name:'Будка Шааба',x:27,z:40});
- // коридор и закрытая лестница
- for(let i=0;i<10;i++){const x=16.2-i*0.55;addBox(x-0.55,0,43.75,x,0.18*(i+1),44.2,C('#a8a49a'),SOLID,'concrete');}
- addBox(10.6,0,43.75,11.3,1.8,44.2,C('#a8a49a'),SOLID,'concrete');
- cyl([16.5,0,43.75],[16.5,1.0,43.75],0.03,C('#c9c9c9'),SMOOTH,6);cyl([16.5,0,44.2],[16.5,1.0,44.2],0.03,C('#c9c9c9'),SMOOTH,6);addBox(16.48,0.85,43.75,16.52,0.95,44.2,C('#e84a4a'));addBox(16.48,0.6,43.75,16.52,0.7,44.2,C('#f2f2f2'));
- for(const x of [13.5,20,25])ceilLamp(x,43.5);for(const [x,z] of [[18.5,35.5],[24.5,35.5],[21.5,40],[14,40],[27,40]])ceilLamp(x,z);
- for(const [x,z,r] of [[18.5,35.5,5],[24.5,35.5,5],[21.5,40,5],[14,40,5],[27,40,3],[19,43.5,7]])light(x,z,3,r);
+ table(26.4,39.2,28.3,39.8,0.75,C('#5b3d24'));chair(27.3,40.3,Math.PI,C('#222'));addBox(26.6,0.75,39.3,27.1,1.05,39.4,C('#111'));addBox(26.2,0,41.6,26.9,1.3,42.4,C('#30343a'),LOW);
+ cyl([28.1,0,44.0],[28.1,0.9,44.0],0.015,C('#333'),SMOOTH,4);addBox(26.05,1.4,40,26.07,2.0,40.6,C('#c94b4b'));
+ labels.push({name:'Будка Шааба',x:27.2,z:41.5});
+ // коридор и закрытая лестница (два марша)
+ for(let i=0;i<9;i++){const x=16.25-i*0.6;addBox(x-0.6,0,45.9,x,0.19*(i+1),47.4,C('#a8a49a'),SOLID,'concrete');}
+ addBox(10.6,0,45.9,10.8,1.71,47.4,C('#a8a49a'),SOLID,'concrete');addBox(10.6,1.55,44.6,11.0,1.71,47.4,C('#a8a49a'));
+ for(let i=0;i<7;i++){const x=13.2+i*0.6,y=2.0+i*0.15;addBox(x,y,44.65,x+0.6,y+0.15,45.8,C('#a8a49a'),null,'concrete');}
+ cyl([16.6,0,45.9],[16.6,1.0,45.9],0.03,C('#c9c9c9'),SMOOTH,6);cyl([16.6,0,47.4],[16.6,1.0,47.4],0.03,C('#c9c9c9'),SMOOTH,6);addBox(16.58,0.85,45.9,16.62,0.95,47.4,C('#e84a4a'));addBox(16.58,0.6,45.9,16.62,0.7,47.4,C('#f2f2f2'));addCol(16.5,45.9,16.7,47.4,0,1,{block:true});
+ for(const x of [14,20,25])ceilLamp(x,46.2);for(const [x,z] of [[18.5,36],[25,36],[22,41.7],[14.2,41.7],[27.2,41.7]])ceilLamp(x,z);
+ for(const [x,z,r] of [[18.5,36,5],[25,36,5],[22,41.7,5],[14.2,41.7,5],[27.2,41.7,3],[20,46.2,7]])light(x,z,3,r);
 
  // ================= СКЛАД, НАВЕС, ГЕНЕРАТОР =================
  const SY=C('#e2cf90');
- building({x:3.25,z:15.25,w:7.25,d:23.5,h:3.4,wall:SY,floor:C('#5b5750'),name:'Склад',lz:27,base:C('#7a6a55'),gable:1.2,gableZ:true,noWin:'wens',lights:[]});
- ROOMR.push(0);
- addBox(3.21,0,15.25,3.25,3.4,38.75,C('#cfcdc6'),null,'concrete');
- for(const [z,w] of [[19.5,2],[22.5,1.5],[27.5,1.0]])door3d('e',z,10.5,w,2.2,C('#2f7a74'),{planks:true,double:w>1.4});
- rectWin('e',26,10.5,1.1,1.5,1.2,2);rectWin('e',30.5,10.5,1.1,1.0,1.1,2);
- // навес
- floorRect(10.5,15,15.6,33.3,C('#9a978f'),'concrete',0.025);
- for(const z of [16,19.4,22.8,26.2,29.6,33.0]){cyl([15.3,0,z],[15.3,3.0,z],0.1,C('#f2f2ee'),SMOOTH,10);addCol(15.2,z-0.1,15.4,z+0.1,0,3,LOW);}
- addBox(10.5,3.0,15,15.6,3.15,33.3,C('#f0efe9'));addBox(15.4,2.85,15,15.6,3.0,33.3,C('#7a2a2a'));
- room(10.5,15,15.6,33.3,3,'Навес');light(13,25,3,7);
- // ниша генератора: серая кирпичная стенка с востока
- addBox(10.5,0,15,15.25,3.0,15.25,C('#c9c9c4'),SOLID,'brick_c');addBox(15.25,0,15,15.75,3.0,18,C('#a9a9a4'),SOLID,'brick_c');
- // генератор EUROPOWER
- {const gx=13,gz=16.5,GR=C('#c4142a'),GD=C('#8e0d1e');
+ building({x:4.75,z:12.75,w:5.5,d:32.5,h:3.4,wall:SY,floor:C('#5b5750'),name:'Склад',lz:30,base:C('#7a6a55'),gable:1.3,gableZ:true,noWin:'wens',lights:[]});
+ for(const [z,w] of [[17,2],[22,1.5],[27.5,1.0]])door3d('e',z,10.25,w,2.1,C('#2f7a74'),{planks:true,double:w>1.4});
+ rectWin('e',25.5,10.25,1.1,1.5,1.2,2);rectWin('e',30.5,10.25,1.1,1.0,1.1,2);
+ // навес: продолжение восточного ската склада, более полого
+ floorRect(10.25,13.25,15.6,32.75,C('#9a978f'),'concrete',0.025);
+ for(const z of [13.6,17.4,21.2,25.0,28.8,32.5]){cyl([15.3,0,z],[15.3,2.95,z],0.1,C('#f2f2ee'),SMOOTH,10);addCol(15.2,z-0.1,15.4,z+0.1,0,3,LOW);}
+ {const ye=3.4-0.45*(1.3/2.75);
+  slab([[10.25,ye+0.02,12.3],[15.75,2.88,12.3],[15.75,2.88,33.2],[10.25,ye+0.02,33.2]],RED,'roofz',0.14);
+  addBox(15.2,2.75,13.0,15.4,2.95,33.0,C('#f2f2ee'));
+  cyl([15.85,2.82,12.3],[15.85,2.82,33.2],0.07,C('#7a2a30'),SMOOTH,8);cyl([15.85,2.82,33.1],[15.85,0.15,33.1],0.055,C('#7a2a30'),SMOOTH,8);}
+ room(10.25,12,15.6,33.2,2.9,'Навес');light(13,25,2.9,7);light(13,17,2.9,5);
+ // ниша генератора
+ addBox(10.25,0,11.8,15.25,2.85,12.0,C('#c9c9c4'),SOLID,'brick_c');addBox(15.25,0,11.5,15.75,2.85,14.5,C('#a9a9a4'),SOLID,'brick_c');
+ {const gx=13,gz=14,GR=C('#c4142a'),GD=C('#8e0d1e');
   addBox(gx-1.1,0,gz-1,gx+1.1,0.18,gz+1,C('#1d1d1f'),SOLID);addBox(gx-1.0,0.18,gz-0.95,gx+1.0,1.38,gz+0.95,GR,SOLID);
   addBox(gx-0.9,0.3,gz+0.95,gx+0.9,1.25,gz+0.99,GD);for(let y=0.4;y<1.15;y+=0.11)addBox(gx-0.8,y,gz+0.99,gx-0.1,y+0.05,gz+1.02,C('#3a0810'));
   addBox(gx+0.15,0.75,gz+0.99,gx+0.7,1.15,gz+1.05,C('#141414'));for(const [xx,c] of [[gx+0.25,[0.1,1,0.2]],[gx+0.4,[1,0.8,0.1]],[gx+0.55,[0.9,0.9,0.9]]])addBox(xx-0.025,1.05,gz+1.05,xx+0.025,1.08,gz+1.07,c);
   addBox(gx+0.2,0.4,gz+0.99,gx+0.6,0.6,gz+1.04,C('#d8d8d8'));addBox(gx-1.0,0.5,gz-0.96,gx+1.0,0.56,gz-0.95,C('#f4f4f4'));
   for(let x=gx-0.8;x<gx+0.8;x+=0.12)addBox(x,1.38,gz-0.4,x+0.05,1.4,gz+0.4,C('#5a0a14'));
-  cyl([gx-0.3,1.38,gz],[gx-0.3,2.55,gz],0.09,C('#4a4a4a'),SMOOTH,10);cyl([gx-0.3,2.55,gz],[gx-0.3,2.8,gz+0.25],0.09,C('#4a4a4a'),SMOOTH,10);}
- room(10.5,15,15.25,18,3,'Генератор');
- labels.push({name:'Генератор',x:13,z:19.2});
- // большой холодильник поперёк навеса
- addBox(10.75,0,21.25,15.25,1.9,21.75,C('#e8e8e4'),SOLID);for(const x of [11.9,13.0,14.1])addBox(x-0.03,0.4,21.74,x+0.03,1.6,21.78,C('#999'));
- // стол и пальма
- table(10.6,29,11.4,32,0.76,C('#7a5a3a'));cyl([14.5,0,32],[14.5,0.45,32],0.22,C('#8a4a2a'),SMOOTH,10,true,null,0.17);for(let i=0;i<7;i++){const a=i/7*6.28;cyl([14.5,0.45,32],[14.5+Math.cos(a)*0.6,1.2+Math.random()*0.3,32+Math.sin(a)*0.6],0.04,C('#3a7a2a'),FOLIAGE,4);}
+  cyl([gx-0.3,1.38,gz],[gx-0.3,2.35,gz],0.09,C('#4a4a4a'),SMOOTH,10);cyl([gx-0.3,2.35,gz],[gx-0.3,2.5,gz+0.25],0.09,C('#4a4a4a'),SMOOTH,10);}
+ labels.push({name:'Генератор',x:13,z:16.6});
+ addBox(10.75,0,19.1,15.0,1.9,19.9,C('#e8e8e4'),SOLID);for(const x of [11.9,13.0,14.1])addBox(x-0.03,0.4,19.89,x+0.03,1.6,19.93,C('#999'));
+ table(10.5,29.5,11.5,32.5,0.76,C('#7a5a3a'));cyl([14.5,0,32],[14.5,0.45,32],0.22,C('#8a4a2a'),SMOOTH,10,true,null,0.17);for(let i=0;i<7;i++){const a=i/7*6.28;cyl([14.5,0.45,32],[14.5+Math.cos(a)*0.6,1.2+Math.random()*0.3,32+Math.sin(a)*0.6],0.04,C('#3a7a2a'),FOLIAGE,4);}
  cyl([14.5,0.45,32],[14.5,1.3,32],0.04,C('#5a4a2a'),SMOOTH,5);
  chairs(11.8,25.5,C('#c42222'));chairs(12.4,25.5,C('#c42222'));
- for(let i=0;i<4;i++)addBox(13.4+i*0.25,0,30.4,13.45+i*0.25,0.9,31.4,C(['#2a9a6a','#d04080','#3060c0','#e0a020'][i]),LOW);
+ for(let i=0;i<4;i++)addBox(13.0+i*0.25,0,29.4,13.05+i*0.25,0.9,30.4,C(['#2a9a6a','#d04080','#3060c0','#e0a020'][i]),LOW);
 
  // ================= ЗАКРЫТЫЙ ДВОР =================
- // навес с картонными коробками
  for(const [x,z] of [[0.3,2.9],[6.9,2.9]])cyl([x,0,z],[x,2.4,z],0.06,C('#666'),SMOOTH,6);
  addBox(0,2.4,0.1,7,2.5,3.1,C('#8a9aa8'),null,'fence_grey');
  for(let i=0;i<14;i++){const x=0.6+(i%7)*0.9,z=0.6+Math.floor(i/7)*1.1,h=0.4+Math.random()*0.3;cardboard(x,0,z,0.75,h,0.7);if(Math.random()<0.6)cardboard(x+rand(-0.05,0.05),h,z,0.6,0.35,0.55);}
  addCol(0.2,0.2,6.9,2.6,0,1.2,LOW);room(0,0.1,7,3.1,2.4,'Навес с коробками');
  HIDES.push({x:3.6,z:2.75,eye:0.9,yaw:Math.PI,name:'за коробками',out:[3.6,3.9]});
- // стенка с крышей (пристройка-сарайчик)
- addBox(7,0,0.2,16,2.6,0.4,C('#9a9488'),SOLID,'concrete');addBox(7,0,0.2,7.2,2.6,3.25,C('#9a9488'),SOLID,'concrete');addBox(15.8,0,0.2,16,2.6,3.25,C('#9a9488'),SOLID,'concrete');
- quad(SV,[6.9,2.7,0.1],[16.1,2.7,0.1],[16.1,2.3,3.45],[6.9,2.3,3.45],C('#5a6068'),'fence_grey',[11,0,1.5]);quad(SV,[6.9,2.66,0.1],[16.1,2.66,0.1],[16.1,2.26,3.45],[6.9,2.26,3.45],C('#5a6068'),'fence_grey',[11,5,1.5]);
- for(let i=0;i<6;i++)addBox(7.5+i*0.12,0,0.5,7.58+i*0.12,2.2,0.7,C('#a07a52'));
- for(const [x,c] of [[9.5,'#2a5d8a'],[10.3,'#c94b4b'],[13,'#2a5d8a']]){cyl([x,0,1.2],[x,0.9,1.2],0.3,C(c),SMOOTH,12);}
- addBox(11.5,0,0.6,13.5,0.15,1.6,C('#8a6a4a'),LOW,'woodboards');addBox(11.5,0.15,0.6,13.5,0.3,1.6,C('#8a6a4a'),LOW,'woodboards');
- room(7.2,0.4,15.8,3.25,2.3,'Сарайчик');
- // мусор: мешки, коробки, заросли
+ addBox(7,0,0.2,16,2.6,0.4,C('#9a9488'),SOLID,'concrete');addBox(6,0,2.85,16,2.4,3.15,C('#9a9488'),SOLID,'concrete');addBox(15.8,0,0.2,16,2.6,3.15,C('#9a9488'),SOLID,'concrete');
+ quad(SV,[6.9,2.7,0.1],[16.1,2.7,0.1],[16.1,2.45,3.35],[6.9,2.45,3.35],C('#5a6068'),'fence_grey',[11,0,1.5]);quad(SV,[6.9,2.66,0.1],[16.1,2.66,0.1],[16.1,2.41,3.35],[6.9,2.41,3.35],C('#5a6068'),'fence_grey',[11,5,1.5]);
+ for(const [x,c] of [[9,'#2a5d8a'],[11,'#c94b4b'],[13,'#2a5d8a']]){cyl([x,0,3.6],[x,0.9,3.6],0.3,C(c),SMOOTH,12);addCol(x-0.3,3.3,x+0.3,3.9,0,0.9,LOW);}
  const TB=[C('#1d2420'),C('#2a2a2e'),C('#1a2a3a'),C('#3a3a30')];
- for(let i=0;i<14;i++)trashBag(5+rand(0,10),rand(11.9,14.1),rand(0.8,1.15),TB[i%4]);
- for(let i=0;i<6;i++)cardboard(5.5+i*1.6,0,rand(12.2,13.8),rand(0.5,0.8),rand(0.3,0.6),rand(0.4,0.6));
- for(const x of [4.8,8,11.5,14.6])bushWild(x,13.3,1.1);
- tire(7.2,12.3,0.4);tire(12.8,13.9,1.1);
- addCol(4.75,11.75,15.25,14.25,0,1.1,LOW);
- HIDES.push({x:9.6,z:11.5,eye:0.7,yaw:Math.PI,name:'за мешками',out:[9.6,10.4]});
- labels.push({name:'Закрытый двор',x:8,z:7});
+ for(let i=0;i<14;i++)trashBag(5+rand(0,10),rand(9.4,11.6),rand(0.8,1.15),TB[i%4]);
+ for(let i=0;i<6;i++)cardboard(5.5+i*1.6,0,rand(9.7,11.3),rand(0.5,0.8),rand(0.3,0.6),rand(0.4,0.6));
+ for(const x of [4.8,8,11.5,14.6])bushWild(x,10.8,1.1);
+ tire(7.2,9.8,0.4);tire(12.8,11.4,1.1);
+ addCol(4.75,9.25,15.25,11.75,0,1.1,LOW);
+ HIDES.push({x:9.6,z:9.0,eye:0.7,yaw:Math.PI,name:'за мешками',out:[9.6,8.0]});
+ labels.push({name:'Закрытый двор',x:8,z:6});
 
- // ================= АВТОБУС (носом на юг) =================
+ // ================= АВТОБУС =================
  {const x0=29.25,x1=31.75,z0=16.5,z1=23.5,BW=C('#f4f4f2');
   addBox(x0,0.45,z0,x1,3.0,z1,BW,SOLID);addBox(x0+0.05,3.0,z0+0.1,x1-0.05,3.15,z1-0.3,C('#e8e8e6'));
   addBox(x0-0.01,1.55,z0+0.4,x0,2.55,z1-1.2,C('#1a2129'));addBox(x1,1.55,z0+0.4,x1+0.01,2.55,z1-0.3,C('#1a2129'));
   addBox(x0+0.15,1.35,z1,x1-0.15,2.8,z1+0.01,C('#1a2129'));addBox(x0+0.2,1.5,z0-0.01,x1-0.2,2.6,z0,C('#1a2129'));
-  addBox(x0-0.02,0.5,z1-1.15,x0,2.6,z1-0.2,C('#2a3440'));addBox(x0-0.02,0.5,z0+2.6,x0,2.6,z0+3.6,C('#2a3440')); // двери справа (запад)
+  addBox(x0-0.02,0.5,z1-1.15,x0,2.6,z1-0.2,C('#2a3440'));addBox(x0-0.02,0.5,z0+2.6,x0,2.6,z0+3.6,C('#2a3440'));
   addBox(x0,0.45,z0,x1,0.75,z1,C('#3a6aa0'));addBox(x0+0.3,0.55,z1,x0+0.6,0.75,z1+0.03,C('#fff3c4'));addBox(x1-0.6,0.55,z1,x1-0.3,0.75,z1+0.03,C('#fff3c4'));
   for(const z of [z0+1.2,z1-1.3])for(const x of [x0+0.1,x1-0.1])cyl([x-0.15,0.5,z],[x+0.15,0.5,z],0.5,C('#151515'),SMOOTH,14);
-  HIDES.push({x:32.6,z:18,eye:1.0,yaw:-Math.PI/2,name:'за автобусом',out:[32.6,15.9]});}
+  HIDES.push({x:28.6,z:18,eye:1.0,yaw:Math.PI/2,name:'за автобусом',out:[28.4,15.8]});}
 
  // ================= ТУАЛЕТ НА УЛИЦЕ =================
- building({x:0.25,z:44.75,w:2.5,d:4.5,h:2.6,wall:C('#e6c27a'),floor:C('#55524d'),name:'Туалет',lz:44,base:C('#7a5a3a'),gable:0.8,gableZ:true,noWin:'nswe',
-  doors:[{s:'e',at:1.75,w:1.0,h:2.1}],lights:[[1.5,47]]});ROOMR.push(0);
- door3d('e',47.0,2.75,1.0,2.1,C('#8a6a4a'),{open:true});
- HIDES.push({x:1.3,z:47,eye:1.2,yaw:Math.PI/2,name:'уличный туалет',out:[3.4,47]});
+ building({x:0.25,z:47,w:2.5,d:4,h:2.6,wall:C('#e6c27a'),floor:C('#55524d'),name:'Туалет',lz:46.4,base:C('#7a5a3a'),gable:0.8,gableZ:true,noWin:'nswe',
+  doors:[{s:'e',at:1.5,w:1.0,h:2.1}],lights:[[1.5,49]]});
+ door3d('e',49.0,2.75,1.0,2.1,C('#8a6a4a'),{open:true});
+ HIDES.push({x:1.3,z:49,eye:1.2,yaw:Math.PI/2,name:'уличный туалет',out:[3.4,49]});
+ conifer(5,49.5,3.2,false);
 
  // ================= ПЛОЩАДКА, ПОЛЕ, ГАЗОН, БЕСЕДКА =================
  const BLU=C('#4a90c8');
  const swing=(x0,z0,len)=>{for(const xx of [x0,x0+len]){cyl([xx,0,z0-0.85],[xx,2.4,z0],0.05,BLU,SMOOTH,8);cyl([xx,0,z0+0.85],[xx,2.4,z0],0.05,BLU,SMOOTH,8);addCol(xx-0.1,z0-0.9,xx+0.1,z0+0.9,0,2.4,LOW);}cyl([x0,2.4,z0],[x0+len,2.4,z0],0.06,BLU,SMOOTH,8);
   for(let s=x0+0.6;s<x0+len-0.3;s+=1.1){addBox(s,0.45,z0-0.18,s+0.5,0.5,z0+0.18,BLU);cyl([s+0.03,0.5,z0],[s+0.03,2.35,z0],0.008,C('#999'),SMOOTH,4);cyl([s+0.47,0.5,z0],[s+0.47,2.35,z0],0.008,C('#999'),SMOOTH,4);}};
- swing(30,48.5,3.4);swing(35.5,48.5,3.4);
+ swing(30,50.8,3.4);swing(35.5,50.8,3.4);
  for(let x=30;x<=35;x+=1.25){cyl([x,0,57.25],[x,2.2,57.25],0.045,BLU,SMOOTH,8);cyl([x,0,58.75],[x,2.2,58.75],0.045,BLU,SMOOTH,8);cyl([x,2.2,57.25],[x,2.2,58.75],0.04,BLU,SMOOTH,8);addCol(x-0.06,57.2,x+0.06,57.3,0,2.2,LOW);addCol(x-0.06,58.7,x+0.06,58.8,0,2.2,LOW);}
  cyl([30,2.2,57.25],[35,2.2,57.25],0.05,BLU,SMOOTH,8);cyl([30,2.2,58.75],[35,2.2,58.75],0.05,BLU,SMOOTH,8);
- for(const [x,z] of [[30.5,54],[35,54.5]]){addBox(x,0.3,z-0.12,x+2.6,0.4,z+0.12,C('#d9b98a'),LOW);addBox(x+1.2,0,z-0.15,x+1.4,0.35,z+0.15,C('#d9b98a'));}
- addBox(39.3,0,50.5,40.1,1.4,51.1,C('#e05080'),LOW);addBox(39.3,1.4,50.5,40.1,1.45,51.1,C('#f2c12e'));quad(SV,[39.3,1.35,50.55],[37.6,0.1,50.55],[37.6,0.1,51.05],[39.3,1.35,51.05],C('#e05080'),SMOOTH,[38.4,-3,50.8]);
- for(const [x,z] of [[36.5,56],[30.5,51.6]]){addBox(x,0.42,z,x+1.8,0.5,z+0.4,C('#3aa0b0'));cyl([x+0.15,0,z+0.2],[x+0.15,0.42,z+0.2],0.03,C('#3aa0b0'),SMOOTH,6);cyl([x+1.65,0,z+0.2],[x+1.65,0.42,z+0.2],0.03,C('#3aa0b0'),SMOOTH,6);addCol(x,z,x+1.8,z+0.4,0,0.5,LOW);}
- labels.push({name:'Детская площадка',x:36.5,z:52.5});
- // футбольное поле
- const goal=(x,dir,z0,z1)=>{const d=1.2*dir;const GW_=C('#f4f4f4');for(const z of [z0,z1]){cyl([x,0,z],[x,2.0,z],0.06,GW_,SMOOTH,8);addCol(x-0.07,z-0.07,x+0.07,z+0.07,0,2,LOW);cyl([x,2.0,z],[x+d,0.05,z],0.03,C('#ddd'),SMOOTH,6);cyl([x+d,0.03,z],[x,0.03,z],0.03,C('#ddd'),SMOOTH,6);}
-  cyl([x,2.0,z0],[x,2.0,z1],0.06,GW_,SMOOTH,8);cyl([x+d,0.03,z0],[x+d,0.03,z1],0.03,C('#ddd'),SMOOTH,6);for(let z=z0;z<=z1;z+=0.3)addBox(Math.min(x,x+d),0.06,z-0.005,Math.max(x,x+d),1.95,z+0.005,C('#cfcfcf'));};
- goal(9,-1,50.5,54.5);goal(28,1,50.75,55.25);
- flat(9,47.5,28,47.6,C('#f4f4f4'),0.02);flat(9,58.9,28,59,C('#f4f4f4'),0.02);flat(18.45,47.5,18.55,59,C('#f4f4f4'),0.02);
- labels.push({name:'Футбольное поле',x:18.5,z:53});
- // бассейн-звезда и дерево рядом
- POND.x=46;POND.z=47.5;addCol(44.75,46.5,47.25,48.5,0,0.45,LOW);
- conifer(46,49.6,3.2,false);
- {const x=48.55,z0=46.3,z1=48.4,B=C('#2b6cc8');addBox(x,0.42,z0,x+0.45,0.5,z1,B);for(const z of [z0+0.1,z1-0.2])addBox(x+0.1,0,z,x+0.35,0.42,z+0.1,B);addCol(x,z0,x+0.45,z1,0,0.5,LOW);}
+ for(const [x,z] of [[30.5,54.5],[35,55]]){addBox(x,0.3,z-0.12,x+2.6,0.4,z+0.12,C('#d9b98a'),LOW);addBox(x+1.2,0,z-0.15,x+1.4,0.35,z+0.15,C('#d9b98a'));}
+ addBox(39.3,0,52.5,40.1,1.4,53.1,C('#e05080'),LOW);addBox(39.3,1.4,52.5,40.1,1.45,53.1,C('#f2c12e'));quad(SV,[39.3,1.35,52.55],[37.6,0.1,52.55],[37.6,0.1,53.05],[39.3,1.35,53.05],C('#e05080'),SMOOTH,[38.4,-3,52.8]);
+ for(const [x,z] of [[36.5,56],[30.5,53]]){addBox(x,0.42,z,x+1.8,0.5,z+0.4,C('#3aa0b0'));cyl([x+0.15,0,z+0.2],[x+0.15,0.42,z+0.2],0.03,C('#3aa0b0'),SMOOTH,6);cyl([x+1.65,0,z+0.2],[x+1.65,0.42,z+0.2],0.03,C('#3aa0b0'),SMOOTH,6);addCol(x,z,x+1.8,z+0.4,0,0.5,LOW);}
+ labels.push({name:'Детская площадка',x:36.5,z:54});
+ // футбольные ворота: только голубой каркас
+ const goal=(x,dir,z0,z1)=>{const d=1.1*dir;for(const z of [z0,z1]){cyl([x,0,z],[x,2.0,z],0.05,BLU,SMOOTH,8);addCol(x-0.07,z-0.07,x+0.07,z+0.07,0,2,LOW);cyl([x,2.0,z],[x+d,0.04,z],0.035,BLU,SMOOTH,6);cyl([x+d,0.04,z],[x,0.04,z],0.035,BLU,SMOOTH,6);}
+  cyl([x,2.0,z0],[x,2.0,z1],0.05,BLU,SMOOTH,8);cyl([x+d,0.04,z0],[x+d,0.04,z1],0.035,BLU,SMOOTH,6);};
+ goal(9,-1,53,56);goal(28,1,52.5,55.5);
+ flat(9,49.5,28,49.6,C('#f4f4f4'),0.02);flat(9,58.9,28,59,C('#f4f4f4'),0.02);flat(18.45,49.5,18.55,59,C('#f4f4f4'),0.02);
+ labels.push({name:'Футбольное поле',x:18.5,z:54.5});
+ // бассейн-звезда, дерево над ним, лавочка
+ POND.x=46;POND.z=49;addCol(44.75,48,47.25,50,0,0.45,LOW);
+ tree(46,51.2,1.15);
+ {const x=48.55,z0=47.8,z1=49.9,B=C('#2b6cc8');addBox(x,0.42,z0,x+0.45,0.5,z1,B);for(const z of [z0+0.1,z1-0.2])addBox(x+0.1,0,z,x+0.35,0.42,z+0.1,B);addCol(x,z0,x+0.45,z1,0,0.5,LOW);}
  // беседка
- const GW=C('#e9d6a6'),BX0=41.25,BX1=49.75,BZ0=53,BZ1=59;
+ const GW=C('#e9d6a6'),BX0=42,BX1=49,BZ0=54.25,BZ1=58.75;
  addBox(BX0,0,BZ0,BX1,0.12,BZ1,C('#b5b0a8'),WALK,'concrete');
  addBox(BX0,0,BZ1-0.3,BX1,0.9,BZ1,WHITE,SOLID,'brick_c');addBox(BX0,0,BZ0,BX0+0.3,0.9,BZ1,WHITE,SOLID,'brick_c');addBox(BX1-0.3,0,BZ0,BX1,0.9,BZ1,WHITE,SOLID,'brick_c');
  addBox(BX0,0.9,BZ1-0.25,BX1,2.4,BZ1-0.05,WHITE,LOW,'lattice');addBox(BX0+0.05,0.9,BZ0,BX0+0.25,2.4,BZ1,WHITE,LOW,'lattice');addBox(BX1-0.25,0.9,BZ0,BX1-0.05,2.4,BZ1,WHITE,LOW,'lattice');
  for(const [px,pz] of [[BX0+0.1,BZ0+0.1],[BX1-0.1,BZ0+0.1],[BX0+0.1,BZ1-0.1],[BX1-0.1,BZ1-0.1]])addBox(px-0.1,0,pz-0.1,px+0.1,2.5,pz+0.1,GW,LOW);
- hipRoof(BX0,BZ0,BX1,BZ1,2.55,1.3,0.45,C('#a8424c'),'roof');
- addBox(43,0,55.5,48,0.76,56.5,GW,LOW,'woodboards');addBox(43,0,54.6,48,0.45,54.95,C('#8a2a36'));addBox(43,0,57.05,48,0.45,57.4,C('#8a2a36'));
+ hipRoof(BX0,BZ0,BX1,BZ1,2.55,1.2,0.45,C('#a8424c'),'roof');
+ addBox(43.3,0,56.1,47.7,0.76,56.9,GW,LOW,'woodboards');addBox(43.3,0,55.3,47.7,0.45,55.65,C('#8a2a36'));addBox(43.3,0,57.35,47.7,0.45,57.7,C('#8a2a36'));
  room(BX0,BZ0,BX1,BZ1,2.5,'Беседка');
- HIDES.push({x:45.5,z:56,eye:0.5,yaw:0,name:'под столом в беседке',out:[45.5,54.0]});
- labels.push({name:'Беседка',x:45.5,z:56});
+ HIDES.push({x:45.5,z:56.5,eye:0.5,yaw:0,name:'под столом в беседке',out:[45.5,54.8]});
+ labels.push({name:'Беседка',x:45.5,z:56.5});
  // газон
- for(const [x,z,s] of [[47,45.2,1],[56,46,1.05],[53,50,0.95],[57.5,55,1],[52.5,58,0.9],[54.5,43.6,0.85]])birch(x,z,s);
- for(const [x,z,h,b] of [[58,49.5,3.4,1],[55,53.2,2.8,1],[41.5,46,3.2,0],[29,58.5,3.0,0],[33.5,44.8,2.6,1]])conifer(x,z,h,b);
- for(const [x,z,r] of [[52.5,47,0],[53.6,47.1,0.3],[56,57.6,1.2]])tire(x,z,r);
- hedge(31.5,49.6,44.15,0.8,0.95,C('#2f4a26'));hedge(51.4,57.4,44.15,0.8,0.95,C('#2f4a26'));
- for(const [x,z] of [[3,53],[2.5,58],[6.5,58.5]])conifer(x,z,3.2,Math.random()<0.4);
- // столы на месте бывшего шатра
- for(const [x,z] of [[56,3.5],[58,3.5],[56,6.5],[58,6.5],[57,9.5]]){table(x-0.8,z-0.4,x+0.8,z+0.4,0.74,C('#e2e0da'));chair(x-0.4,z-0.7,0,C('#2d4a7a'));chair(x+0.4,z+0.7,Math.PI,C('#7a4a2a'));}
- // кусты вдоль северного забора
- hedge(16.5,32.5,0.65,0.9,2.0,C('#4a3a24'));
+ for(const [x,z,s] of [[56,46.5,1.05],[53,50.5,0.95],[57.5,55,1],[52.5,58,0.9]])birch(x,z,s);
+ for(const [x,z,h,b] of [[58,49.5,3.4,1],[55,53.2,2.8,1],[29,58.5,3.0,0]])conifer(x,z,h,b);
+ conifer(46,45,3.0,false);conifer(39.5,45,3.0,true);
+ for(const [x,z,r] of [[52.5,47.5,0],[53.6,47.6,0.3],[56,57.6,1.2]])tire(x,z,r);
+ bushRow(34.3,44,38.6,44,0);bushRow(40.4,44,45,44,1);bushRow(47,44,48.8,44,2);bushRow(51.4,44,59.5,44,1);bushRow(31.5,49.2,34.6,43.8,0);
+ for(const [x,z] of [[3,54],[2.5,58],[6.5,58.5]])conifer(x,z,3.2,Math.random()<0.4);
+ // столы на площадке без навеса
+ for(const [x,z] of [[56.2,4],[58,4],[56.2,7],[58,7],[57,10.3]]){table(x-0.75,z-0.4,x+0.75,z+0.4,0.74,C('#e2e0da'));chair(x-0.4,z-0.7,0,C('#2d4a7a'));chair(x+0.4,z+0.7,Math.PI,C('#7a4a2a'));}
+ hedge(16.5,31,0.65,0.9,2.0,C('#4a3a24'));
  // фонари
- for(const p of [[38,45],[50,47],[8,8],[58.9,17],[1.2,36.8]]){lamps.push(p);cyl([p[0],0,p[1]],[p[0],4.2,p[1]],0.075,C('#2b2b2b'),SMOOTH,8,true,null,0.05);cyl([p[0],0,p[1]],[p[0],0.4,p[1]],0.13,C('#222'),SMOOTH,8);addCol(p[0]-0.09,p[1]-0.09,p[0]+0.09,p[1]+0.09,0,4.2,LOW);}
+ for(const p of [[38,45.9],[51.3,47],[8,7],[58.9,17],[1.2,36.8]]){lamps.push(p);cyl([p[0],0,p[1]],[p[0],4.2,p[1]],0.075,C('#2b2b2b'),SMOOTH,8,true,null,0.05);cyl([p[0],0,p[1]],[p[0],0.4,p[1]],0.13,C('#222'),SMOOTH,8);addCol(p[0]-0.09,p[1]-0.09,p[0]+0.09,p[1]+0.09,0,4.2,LOW);}
  for(let z=-20;z<D+20;z+=7){birch(-1.6,z+2,0.9);birch(W+1.8,z,0.85);}
 }
-const POND={x:46,z:47.5,r:1.25};
+const POND={x:46,z:49,r:1.25};
 buildWorld();
 const worldMesh=makeMesh(SV);
 const WV=[];for(const w of windows)pushBox(WV,w[0],w[1],w[2],w[3],w[4],w[5],[1,1,1],0);for(const q of WINQ){quad(WV,q[0],q[1],q[2],q[3],[1,1,1],0,[54.4,1.5,16.4]);quad(WV,q[3],q[2],q[1],q[0],[1,1,1],0,[50,1.5,22]);}const winMesh=makeMesh(WV);
@@ -960,17 +1030,18 @@ const cylData=[];cyl([0,-0.5,0],[0,0.5,0],0.5,[1,1,1],0,14,true,cylData);const c
 const cubeData=[];pushBox(cubeData,-0.5,-0.5,-0.5,0.5,0.5,0.5,[1,1,1],0);
 const cubeMesh=makeMesh(cubeData);
 const sphData=[];blob(0,0,0,0.5,0.5,0.5,[1,1,1],0,12,8,sphData);const sphMesh=makeMesh(sphData);
-const GEN={x:13,z:18.7,lx:13.4,ly:1.06,lz:17.55,mx:13,mz:16.5};
+const GEN={x:13,z:15.9,lx:13.4,ly:1.06,lz:15.05,mx:13,mz:14,st:[12.3,1.15,15.0,12.42,1.25,15.06]};
 const COMP={x:37.6,z:23,y:0};
-const BUDKA={x:27,z:40};
-const BUDKA_DOOR={x:29.6,z:40.5};
+const BUDKA={x:27.2,z:41.6};
+const BUDKA_DOOR={x:29.4,z:43};
 const GATE={x:57.6,z:37};
 const MONITOR=[38.5,0.85,22.62,38.54,1.23,23.38];
-const BUDKA_DOOR_BOX=[28.4,0,40,28.62,2.1,41];
-const PART_SPOTS=[[42,20.4],[48,16],[48,28.8],[51.5,27.5],[34.6,17],[35.4,25],[35,31],[37.5,11.5],[42,13],[52,13],[56.5,13],[35.6,3.9],[41,10.5],[51.5,6],[53,10.2],[42,4],[44,7.5],[47.5,7],[48.5,10.5],[57,8],[13,19.5],[13,28],[12,24],[5,6],[11,8],[23,6],[30,8],[18.5,36.5],[24.5,37.2],[20,41],[14,41],[17,31.7],[19,43.3],[1.5,46.2],[32.6,20],[35,24],[42.6,58],[46,52],[56,58],[20,56],[38,54.5],[59.3,24],[25,30],[40,38],[22.5,17],[2.5,30]];
-const KEY_SPOTS=[[35.4,27.5],[42,13],[35,7],[53,9.4],[57,13],[12.5,28],[5.5,8],[24,10],[20.5,37.2],[26.8,36.4],[22,41.2],[13,41],[19,43.4],[45.5,57.6],[32,53.2],[56,50],[2.5,40],[59.3,28],[40,30.8],[28,20]];
-const STARTS=[[22,30],[45,41],[18,52],[59.3,28],[25,10],[42,13],[5,40],[35.4,22]];
-const PATROL=[[24,22],[39,38],[52,36],[42,20.1],[35.4,22],[48,28.8],[42,13],[52,13],[37,10],[36.5,3.75],[52.6,7.2],[57,5],[13,24],[13,19.5],[8,7],[24,7],[18.3,35.6],[24.5,36],[21,41],[19,43.3],[2,47],[49,43],[45.5,57.8],[18,53],[58.6,48],[59.3,20],[30,42],[35,52],[8,40],[32.6,18]];
+const BUDKA_DOOR_BOX=[28.4,0,42.5,28.62,2.1,43.5];
+const LOCKED_ROOMS=[{x0:37,z0:1.5,x1:44,z1:8.5,name:'танцевальная'},{x0:44,z0:1.5,x1:48,z1:12.5,name:'кухня'}];
+const PART_SPOTS=[[42,20.4],[48,16],[48,28.8],[51.5,27.5],[33.6,16.5],[34.3,25],[34.5,31],[35.5,11.5],[40,13.5],[52,13.5],[56.5,13.5],[34.5,4.3],[39,10.5],[51.5,7.2],[52,11.5],[40,4],[42,6.5],[45.6,7],[46.5,11.5],[57,8.5],[13,16.8],[13,27],[12,23],[5,6],[11,6.5],[23,6],[30,8],[18.5,37.3],[25,38.2],[20,42.2],[14,42.6],[17,30.5],[19,47.2],[1.5,48.2],[28.4,20],[34.3,24],[42.8,58],[46,53.5],[56,58],[20,56],[39,57.5],[59.3,24],[24.5,38.3],[40,38],[22.5,20],[2.2,30]];
+const KEY_SPOTS=[[34.3,27.5],[40,13.5],[33.2,7],[53,9.6],[57,13.5],[12.5,27],[5.5,6.5],[24,10],[21,36.2],[27.2,38],[22,42.3],[13,42.6],[19,47.2],[45.5,57.8],[32,55.5],[56,50],[2.2,40],[59.3,28],[40,32.3],[28,25]];
+const STARTS=[[22,32.5],[45,41],[18,52],[59.3,28],[25,10],[40,13.5],[2.2,40],[34.3,22]];
+const PATROL=[[24,22],[39,38],[52,36],[42,20.1],[34.3,22],[48,28.8],[40,13.5],[52,13.5],[35,10.5],[34.5,4.3],[52.3,7.2],[57,5.5],[13,24],[13,16.8],[8,6],[24,7],[18.5,36.3],[25,36.5],[21,42.2],[19,47.2],[2,49],[49,43],[45.5,58.2],[18,54],[58.6,48],[59.3,20],[30,42],[35,53],[2.2,38],[28.4,18]];
 
 
 // ================= СЕТКА ДЛЯ ПОИСКА ПУТИ (25 см) =================
@@ -1069,14 +1140,15 @@ function initSounds(){
 function play(buf,gain,loop){if(!AC||!buf)return null;const s=AC.createBufferSource();s.buffer=buf;s.loop=!!loop;const g=AC.createGain();g.gain.value=gain==null?1:gain;s.connect(g);g.connect(master);s.start();return {s,g};}
 function melody(){const notes=[62,64,67,69,71,69,67,64,62,64,67,67,69,71,74,71];const t0=AC.currentTime+0.05;
  notes.forEach((m,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=mf(m+12);const st=t0+i*0.5;g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(0.22,st+0.08);g.gain.linearRampToValueAtTime(0,st+0.55);o.connect(g);g.connect(master);o.start(st);o.stop(st+0.6);});}
-function say(text,lang,pitch){try{const u=new SpeechSynthesisUtterance(text);u.lang=lang||'ru-RU';u.pitch=pitch||1;u.rate=1.05;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
+function say(text,lang,pitch,fromNet){if(MP.on&&MP.host&&!fromNet)MP.net.broadcast({t:'ev',k:'say',s:text,lang,pitch});try{const u=new SpeechSynthesisUtterance(text);u.lang=lang||'ru-RU';u.pitch=pitch||1;u.rate=1.05;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
 // встроенная музыка: base64 -> blob url (если нет, берём из папки music)
 const AURL={};
 function aurl(name){if(AURL[name])return AURL[name];const b=AUDIO[name];if(!b)return 'music/'+name+'.mp3';const bin=atob(b);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);AURL[name]=URL.createObjectURL(new Blob([u],{type:'audio/mpeg'}));return AURL[name];}
 // отрывки Вики и Данилы
 const clipEl=$('clipAudio');
-function playClip(kind){
- const n=kind==='vika'?3:6;const i=1+Math.floor(Math.random()*n);
+function playClip(kind,forceI,fromNet){
+ const n=kind==='vika'?3:6;const i=forceI||1+Math.floor(Math.random()*n);
+ if(MP.on&&MP.host&&!fromNet)MP.net.broadcast({t:'ev',k:'clip',kind,i});
  clipEl.onerror=()=>{if(kind==='vika')melody();else play(SND.worship,0.9);};
  if(!AUDIO[kind+i]){clipEl.onerror();return;}
  clipEl.src=aurl(kind+i);clipEl.volume=clamp(SET.music,0,1);clipEl.currentTime=0;clipEl.play().catch(()=>clipEl.onerror());
@@ -1116,7 +1188,7 @@ const lampPhase=lamps.map(()=>Math.random()*100);
 function resetGame(){
  DF=DIFFS[selDiff];CH_=CHARS[selChar];
  const st=STARTS[Math.floor(Math.random()*STARTS.length)];
- Object.assign(P,{x:st[0],z:st[1],y:0,yaw:Math.random()*6.28,pitch:0,stam:1,crouch:false,flash:!free,lives:DF.lives,carry:[],installed:0,fly:false,fy:0,key:false,hidden:null});
+ Object.assign(P,{x:st[0],z:st[1],y:0,yaw:Math.random()*6.28,pitch:0,stam:1,crouch:false,flash:!free,lives:DF.lives,carry:[],installed:0,fly:false,fy:0,key:false,hidden:null,down:false});S.tgt=null;
  Object.assign(S,{x:BUDKA_DOOR.x,z:BUDKA_DOOR.z,y:0,yaw:0,state:'patrol',path:null,repath:0,stun:0,repair:0,guitar:true,swing:0,last:null,target:null,confused:0,grace:4,stuck:0,sense:0});
  const spots=PART_SPOTS.filter(s=>freeCell(s[0],s[1])).sort(()=>Math.random()-0.5);
  parts=[];if(!free)for(let i=0;i<DF.parts;i++){const s=spots[i];parts.push({x:s[0],z:s[1],y:groundAt(s[0],s[1],5),type:i%PART_TYPES.length,taken:false});}
@@ -1129,7 +1201,8 @@ function resetGame(){
 
 // ================= СПОСОБНОСТИ =================
 function cdFor(){return CH_.cd*DF.cdMul;}
-function toast(t,dur){$('toast').textContent=t;toastT=dur||2.6;}
+function toastLocal(t,dur){$('toast').textContent=t;toastT=dur||2.6;}
+function toast(t,dur){if(MP.on&&MP.host){if(CUR_REMOTE){MP.net.send(CUR_REMOTE.id,{t:'ev',k:'toast',s:t,d:dur});return;}if(!LOCAL_ACT)MP.net.broadcast({t:'ev',k:'toast',s:t,d:dur});}toastLocal(t,dur);}
 function camDir(){return [Math.sin(P.yaw)*Math.cos(P.pitch),Math.sin(P.pitch),-Math.cos(P.yaw)*Math.cos(P.pitch)];}
 function shaabVisibleFromPlayer(maxD,cone){const dx=S.x-P.x,dz=S.z-P.z,d=Math.hypot(dx,dz);if(d>maxD)return false;const f=camDir();const fl=Math.hypot(f[0],f[2])||1;if((dx*f[0]+dz*f[2])/(d*fl)<cone&&d>2)return false;return lineClear(sightG,P.x,P.z,S.x,S.z);}
 const shaabAway=()=>['repair','repairWalk','hideBooth','archieFlee'].includes(S.state);
@@ -1141,13 +1214,13 @@ function useAbility(){
   if(sticksLeft<=0){toast('Палочки закончились. Подберите их с земли.');return;}
   if(abilCd>0)return;
   sticksLeft--;abilCd=0.6;const f=camDir();
-  sticks.push({x:P.x+f[0]*0.5,y:P.y+1.5,z:P.z+f[2]*0.5,vx:f[0]*20,vy:f[1]*20+2.5,vz:f[2]*20,fly:true,rot:0});
+  sticks.push({x:P.x+f[0]*0.5,y:P.y+1.5,z:P.z+f[2]*0.5,vx:f[0]*20,vy:f[1]*20+2.5,vz:f[2]*20,fly:true,rot:0,owner:CUR_REMOTE?CUR_REMOTE.id:MP.id});
   play(SND.whoosh,0.8);return;
  }
  if(id==='angelina'){
   if(angelinaUsed){toast('Курьера уже вызывали.');return;}
   angelinaUsed=true;say('Алло, DrovaMuka? Привезите, пожалуйста, деталь и кофе от Алины!','ru-RU',1.2);
-  courier={x:GATE.x,z:GATE.z,y:0,yaw:0,path:null,repath:0,state:'to',t:0};toast('Курьер DrovaMuka уже едет к вам!');return;
+  courier={x:GATE.x,z:GATE.z,y:0,yaw:0,path:null,repath:0,state:'to',t:0,owner:CUR_REMOTE?CUR_REMOTE.id:null};toast('Курьер DrovaMuka уже едет к вам!');return;
  }
  if(abilCd>0){toast('Способность ещё не готова');return;}
  abilCd=cdFor();
@@ -1181,6 +1254,8 @@ function objectiveTarget(){
  return null;
 }
 function objectiveText(){
+ if(amShaab())return 'Вы Шааб. Найдите всех и ударьте гитарой, пока они не включили Praise. Q — чутьё (видно игроков рядом), E у открытой двери — запереть её.';
+ if(P.down)return 'Вы ранены. Друг может поднять вас: подойти и держать E 3 секунды.';
  if(free)return 'Свободная прогулка. Свет включён, Шааба нет. Смотрите карту (M) и запоминайте координаты, чтобы объяснить, что где стоит.';
  if(phase==='parts'){const found=P.installed+P.carry.length;let t=`Найдите детали для генератора: ${found}/${DF.parts}`;if(P.carry.length)t+=`<br><small>В руках: ${P.carry.map(i=>PART_TYPES[parts[i]?parts[i].type:0][0]).join(', ')}. Отнесите к генератору под навесом склада</small>`;return t;}
  if(phase==='start')return 'Все детали на месте. Запустите генератор (E)';
@@ -1188,7 +1263,10 @@ function objectiveText(){
  return '';
 }
 function interactTarget(){
+ if(P.down)return {type:'none',text:'Вы ранены. Ждите, пока друг поднимет'};
+ if(amShaab()){const nd=DOORS.some(d=>d.open&&Math.hypot(d.x-P.x,d.z-P.z)<2);return {type:'none',text:nd?(MP.shLockCd>0?'Запереть можно через '+Math.ceil(MP.shLockCd)+' с':'E — запереть дверь'):'E / клик — удар гитарой'};}
  if(P.hidden)return {type:'unhide',text:'E — вылезти ('+P.hidden.name+')'};
+ {const rv=mpReviveTarget();if(rv)return {type:'none',text:'Держите E — поднять: '+rv.name+(MP.reviveT>0?'  '+Math.round(MP.reviveT/3*100)+'%':'')};}
  {const dt_=doorTarget();if(dt_)return dt_;}
  if(free)return null;
  if(KEY&&!KEY.taken&&Math.hypot(KEY.x-P.x,KEY.z-P.z)<1.6)return {type:'key',text:'E — подобрать ключ'};
@@ -1218,6 +1296,7 @@ function interact(){
 
 // ================= ОБНОВЛЕНИЕ =================
 function playerHit(){
+ if(MP.on){mpDown();return;}
  if(P.hidden)exitHide(true);
  play(SND.hit,1);hurtT=1;joltT=0.6;P.lives--;
  if(P.lives<=0){endGame(false);return;}
@@ -1238,6 +1317,7 @@ function updatePlayer(dt){
  if(P.fly){sp=12;}
  else if(P.crouch)sp=1.5;
  else if(want&&moving&&(P.stam>0.02||eff.coat)){sp=5.0;sprint=true;}
+ if(amShaab()){sp=want?4.4:3.0;sprint=want&&moving;P.stam=1;}
  if(eff.coat)sp*=1.7;
  if(sprint&&!eff.coat)P.stam=Math.max(0,P.stam-dt/5);else P.stam=Math.min(1,P.stam+dt/(moving?7:4));
  if(P.fly){P.x=clamp(P.x+fx*sp*dt,-20,W+20);P.z=clamp(P.z+fz*sp*dt,-20,D+20);if(keys.Space||TJ.up)P.fy+=sp*dt;if(keys.KeyC||TJ.down)P.fy=Math.max(0,P.fy-sp*dt);P.y=P.fy;}
@@ -1247,7 +1327,7 @@ function updatePlayer(dt){
   if(moving)P.bob+=dt*sp*2.2;
  }
  lastSprint=sprint;lastMoving=moving;
- if(!free&&moving&&!P.crouch&&S.state!=='chase'&&S.state!=='stun'&&S.state!=='repair'&&S.state!=='repairWalk'){
+ if(!free&&!amShaab()&&!(MP.on&&!MP.host)&&moving&&!P.crouch&&S.state!=='chase'&&S.state!=='stun'&&S.state!=='repair'&&S.state!=='repairWalk'){
   const noise=(sprint?11:3.5)*DF.hear;const d=Math.hypot(S.x-P.x,S.z-P.z);
   if(d<noise&&S.grace<=0){S.last=[P.x,P.z];if(S.state!=='search'){S.state='search';S.path=null;}else if(S.repath<=0)S.path=null;}
  }
@@ -1269,6 +1349,7 @@ function randomPatrolPoint(){
 }
 function canSeePlayer(){
  if(P.hidden&&!P.hideSeen)return false;
+ if(P.down)return false;
  const dx=P.x-S.x,dz=P.z-S.z,d=Math.hypot(dx,dz);
  let vr=DF.vision;if(P.crouch)vr*=0.55;if(lightsOn)vr*=1.25;
  if(d>vr)return false;
@@ -1346,7 +1427,7 @@ function updateSticks(dt){
    if(hit){s.vx*=-0.2;s.vz*=-0.2;play(SND.tock,0.4);}else{s.x=nx;s.z=nz;}
    s.y=ny;const g=groundAt(s.x,s.z,s.y);if(s.y<=g+0.05){s.y=g+0.03;s.fly=false;}
   }else{
-   if(Math.hypot(s.x-P.x,s.z-P.z)<1.3&&Math.abs(s.y-P.y)<1.5){s.picked=true;sticksLeft++;play(SND.pick,0.5);toast('Палочка подобрана');}
+   if((!MP.on||s.owner===MP.id)&&Math.hypot(s.x-P.x,s.z-P.z)<1.3&&Math.abs(s.y-P.y)<1.5){s.picked=true;sticksLeft++;play(SND.pick,0.5);toast('Палочка подобрана');}
   }
  }
  sticks=sticks.filter(s=>!s.picked);
@@ -1379,8 +1460,9 @@ function updateCutscene(dt){
   if(cut.t2>4.5)endGame(true);
  }
 }
-function startCutscene(){
- mode='cutscene';phase='done';document.exitPointerLock&&document.exitPointerLock();
+function startCutscene(fromNet){
+ if(MP.on&&MP.host&&!fromNet)MP.net.broadcast({t:'ev',k:'cut'});
+ MP.paused=false;mode='cutscene';phase='done';document.exitPointerLock&&document.exitPointerLock();
  stopShaabMusic();playPraise();
  kids=[];courier=null;
  S.x=47;S.z=37;S.yaw=-Math.PI/2;S.state='flee';S.swing=0;S.guitar=true;S.y=0;
@@ -1389,14 +1471,17 @@ function startCutscene(){
  $('hud').classList.add('hidden');
  $('subs').textContent='Шааб услышал современный worship…';
 }
-function endGame(win){
- mode=win?'win':'over';document.exitPointerLock&&document.exitPointerLock();
+function endGame(win,fromNet){
+ if(MP.on&&MP.host&&!fromNet)MP.net.broadcast({t:'ev',k:'end',win});
+ MP.paused=false;mode=win?'win':'over';document.exitPointerLock&&document.exitPointerLock();
  stopShaabMusic();if(!win)stopPraise();
  $('hud').classList.add('hidden');$('bigmap').classList.add('hidden');
  const mm=Math.floor(gameTime/60),ss=Math.floor(gameTime%60);
- $('endTitle').textContent=win?'ПОБЕДА':'ШААБ ТЕБЯ НАШЁЛ';
- $('endTitle').style.color=win?'#e2b04a':'#e14b4b';
+ $('endTitle').textContent=amShaab()?(win?'ШААБ ПРОИГРАЛ':'ПОБЕДА ШААБА'):(win?'ПОБЕДА':(MP.on?'ШААБ ВСЕХ НАШЁЛ':'ШААБ ТЕБЯ НАШЁЛ'));
+ $('endTitle').style.color=(win!==amShaab())?'#e2b04a':'#e14b4b';
  $('endText').innerHTML=win?`${CH_.name} ${CH_.f?'починила':'починил'} генератор и ${CH_.f?'включила':'включил'} Praise.<br>Сложность: ${DF.name}. Время: ${mm}:${String(ss).padStart(2,'0')}`:`Гитара Шааба оказалась сильнее.<br>Персонаж: ${CH_.name}. Сложность: ${DF.name}`;
+ if(amShaab())$('endText').innerHTML=win?'Ребята включили Praise, и Шаабу пришлось запереться в будке.':'Вы нашли всех и ударили гитарой. Сложность: '+DF.name;
+ if(MP.on&&!amShaab()&&!win)$('endText').innerHTML='Шааб нашёл всю команду. Сложность: '+DF.name;
  $('end').classList.remove('hidden');if(!win)$('subs').textContent='';
 }
 
@@ -1425,11 +1510,12 @@ function update(dt){
  for(const k in eff){eff[k]-=dt;if(eff[k]<=0)delete eff[k];}
  abilCd=Math.max(0,abilCd-dt);beaconT=Math.max(0,beaconT-dt);flashT=Math.max(0,flashT-dt);hurtT=Math.max(0,hurtT-dt);joltT=Math.max(0,joltT-dt);danilaT=Math.max(0,danilaT-dt);
  if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').textContent='';}
- updatePlayer(dt);
- updateShaab(dt);
- updateKids(dt);updateSticks(dt);updateCourier(dt);updateArchie(dt);updateDoors(dt);
+ if(!P.down)updatePlayer(dt);
+ mpUpdateShaab(dt);
+ updateKids(dt);updateSticks(dt);withPlayer(courier&&MP.on?mpPlayerById(courier.owner):null,()=>updateCourier(dt));updateArchie(dt);updateDoors(dt);
  updateAtmos(dt);
- if(!free){const d=Math.hypot(S.x-P.x,S.z-P.z);let v=Math.pow(clamp(1-d/45,0,1),1.6);if(!S.guitar||S.state==='stun'||S.state==='repair'||S.state==='hideBooth')v=0;setShaabVolume(v);}
+ if(!free){const d=Math.hypot(S.x-P.x,S.z-P.z);let v=Math.pow(clamp(1-d/45,0,1),1.6);if(!S.guitar||S.state==='stun'||S.state==='repair'||S.state==='hideBooth')v=0;if(amShaab())v=0.3;setShaabVolume(v);}
+ if(MP.on&&MP.host)mpHostUpdate(dt);
 }
 
 // ================= ОТРИСОВКА =================
@@ -1444,7 +1530,7 @@ function box(x0,y0,z0,x1,y1,z1,col,emis){drawCube(M4.mul(M4.T((x0+x1)/2,(y0+y1)/
 function limb(base,px,py,pz,rx,cx,cy,cz,sx,sy,sz,col,emis,dec,face){let m=M4.mul(base,M4.T(px,py,pz));if(rx)m=M4.mul(m,M4.RX(rx));m=M4.mul(m,M4.T(cx,cy,cz));drawCube(M4.mul(m,M4.S(sx,sy,sz)),col,emis,dec,face);}
 function limbC(base,px,py,pz,rx,cx,cy,cz,sx,sy,sz,col){let m=M4.mul(base,M4.T(px,py,pz));if(rx)m=M4.mul(m,M4.RX(rx));m=M4.mul(m,M4.T(cx,cy,cz));drawMesh(cylMesh,M4.mul(m,M4.S(sx,sy,sz)),col);}
 function drawPerson(o){
- const base=M4.mul(M4.mul(M4.T(o.x,o.y,o.z),M4.RY(o.yaw)),M4.S(o.s,o.s,o.s));
+ let base=M4.mul(M4.T(o.x,o.y,o.z),M4.RY(o.yaw));if(o.lie)base=M4.mul(base,M4.RX(-Math.PI/2));base=M4.mul(base,M4.S(o.s,o.s,o.s));
  const k=o.slim||1;
  const sw=Math.sin(o.phase||0)*(o.moving?0.65:0);
  limbC(base,-0.11*k,0.9,0,sw,0,-0.45,0,0.17*k,0.9,0.19,o.pants);
@@ -1474,6 +1560,7 @@ function shaabLook(){
 }
 function drawShaab(menu){
  if(free&&!menu)return;
+ if(!menu&&amShaab()&&mode==='play')return;
  if(!menu&&mode!=='cutscene'&&(S.state==='repair'||S.state==='hideBooth'))return;
  const moving=S.state!=='stun'&&S.state!=='repair'&&S.swing<=0;
  let gAng=0;
@@ -1507,10 +1594,10 @@ function drawWorldDynamic(t){
  lamps.forEach((l,i)=>{const lv=lampLevel(i,t);drawMesh(cylMesh,M4.mul(M4.T(l[0],4.3,l[1]),M4.S(0.5,0.18,0.5)),C('#2b2b2b'));drawMesh(cylMesh,M4.mul(M4.T(l[0],4.19,l[1]),M4.S(0.42,0.05,0.42)),lv>0.5?C('#fff3c4'):C('#3a3a36'),[1.2*lv,1.1*lv,0.7*lv]);});
  box(MONITOR[0],MONITOR[1],MONITOR[2],MONITOR[3],MONITOR[4],MONITOR[5],C('#111'),lightsOn?[0.25,0.45,0.9]:[0,0,0]); // монитор
  drawPond(t);
- box(12.3,1.15,17.5,12.42,1.25,17.56,genRunning?[0.2,1,0.2]:[1,0.1,0.1],genRunning?[0.2,1.2,0.2]:[0.9,0.05,0.05]);
+ box(...GEN.st,genRunning?[0.2,1,0.2]:[1,0.1,0.1],genRunning?[0.2,1.2,0.2]:[0.9,0.05,0.05]);
  for(const p of parts){if(p.taken)continue;const bob=Math.sin(t*2+p.x)*0.04;drawPart(p.type,M4.mul(M4.T(p.x,p.y+0.32+bob,p.z),M4.RY(t*0.9+p.z)),t+p.x);}
  if(KEY&&!KEY.taken)drawKey(M4.mul(M4.mul(M4.T(KEY.x,KEY.y+0.35+Math.sin(t*2.3)*0.04,KEY.z),M4.RY(t*1.1)),M4.S(1.8,1.8,1.8)),t);
- drawDoors();drawArchie();
+ drawDoors();drawArchie();mpDrawOthers();
  for(const s of sticks){const m=M4.mul(M4.mul(M4.mul(M4.T(s.x,s.y+0.03,s.z),M4.RY(s.rot)),M4.RX(s.fly?s.rot:1.57)),M4.S(0.04,0.4,0.04));drawCube(m,C('#d9b98a'),[0.15,0.12,0.08]);}
  for(const k of kids)drawPerson({x:k.x,y:k.y,z:k.z,yaw:k.yaw,s:0.62,phase:k.phase,moving:true,shirt:k.shirt,pants:C('#2b3a55'),skin:SKIN,hair:C('#5a3b22')});
  if(courier){const c=courier;const base=drawPerson({x:c.x,y:c.y+0.15,z:c.z,yaw:c.yaw,s:1,phase:0,moving:false,shirt:C('#3a2418'),pants:C('#1c1c1c'),skin:SKIN,hair:C('#222'),armL:-1.15,armR:-1.15});
@@ -1553,9 +1640,10 @@ function drawViewModel(eye){
  g(-0.38,0.03,0.005,0.46,0.045,0.03,C('#d9b77a'));g(-0.64,0.035,0.005,0.1,0.06,0.025,C('#d9b77a'));
 }
 function setLighting(eye,dir){
- let amb=0.03,sun=[0.07,0.085,0.15],fog=[0.008,0.01,0.02],fd=0.075,inDim=0.12,flash=P.flash&&!free&&!P.hidden?flick:0;
+ let amb=0.03,sun=[0.07,0.085,0.15],fog=[0.008,0.01,0.02],fd=0.075,inDim=0.12,flash=P.flash&&!free&&!P.hidden&&!amShaab()?flick:0;
  if(lightsOn){amb=0.1;sun=[0.1,0.11,0.17];fd=0.04;fog=[0.02,0.025,0.04];}
- if(eff.glasses){amb+=0.22;sun=sun.map(v=>v*2.4);fd*=0.45;}
+ if(eff.glasses&&!amShaab()){amb+=0.22;sun=sun.map(v=>v*2.4);fd*=0.45;}
+ if(amShaab()){amb+=0.2;sun=sun.map(v=>v*2.2);fd*=0.5;}
  if(free){amb=0.32;sun=[0.85,0.82,0.74];fog=[0.62,0.66,0.72];fd=0.006;inDim=0.35;flash=0;}
  if(mode==='cutscene'||mode==='menu')flash=0;
  if(mode==='menu'){amb=0.07;sun=[0.12,0.13,0.22];fd=0.03;}
@@ -1583,7 +1671,7 @@ function render(t){
  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
  gl.viewport(0,0,cv.width,cv.height);gl.enable(gl.DEPTH_TEST);
  let eye,target,dir;
- if(mode==='cutscene'||(mode==='win'&&cut)){const ce=cut.stage===0?[35,4.2,38]:[32.6,2.1,41.6];for(let i=0;i<3;i++)cut.eye[i]+=(ce[i]-cut.eye[i])*0.05;eye=cut.eye;target=cut.stage===0?[S.x,S.y+1.2,S.z]:[28.5,1.2,40.5];const dx=target[0]-eye[0],dy=target[1]-eye[1],dz=target[2]-eye[2],l=Math.hypot(dx,dy,dz);dir=[dx/l,dy/l,dz/l];}
+ if(mode==='cutscene'||(mode==='win'&&cut)){const ce=cut.stage===0?[35,4.2,38]:[32.6,2.1,44.2];for(let i=0;i<3;i++)cut.eye[i]+=(ce[i]-cut.eye[i])*0.05;eye=cut.eye;target=cut.stage===0?[S.x,S.y+1.2,S.z]:[28.5,1.2,43];const dx=target[0]-eye[0],dy=target[1]-eye[1],dz=target[2]-eye[2],l=Math.hypot(dx,dy,dz);dir=[dx/l,dy/l,dz/l];}
  else if(mode==='menu'){const th=Math.sin(TIME*0.07)*0.9;eye=[47+5.2*Math.sin(th+0.5),2.2+Math.sin(TIME*0.11)*0.4,37+4.2*Math.cos(th+0.5)+0.8];{const fx=47-eye[0],fz=37-eye[2],fl=Math.hypot(fx,fz);target=[47+(fz/fl)*3.2,1.6,37-(fx/fl)*3.2];}const dx=target[0]-eye[0],dy=target[1]-eye[1],dz=target[2]-eye[2],l=Math.hypot(dx,dy,dz);dir=[dx/l,dy/l,dz/l];}
  else{
   const bob=P.fly?0:Math.sin(P.bob)*0.045;
@@ -1647,6 +1735,7 @@ function drawMap(ctx,cx,cz,scale,w,h,full){
  for(const d of DOORS){ctx.fillStyle=d.open?'#6b8f5a':(d.locked?'#d9a13a':'#8a6a4a');if(d.axis==='x')ctx.fillRect(X(d.a),Z(d.c)-2,(d.b-d.a)*scale,4);else ctx.fillRect(X(d.c)-2,Z(d.a),4,(d.b-d.a)*scale);}
  if(courier){ctx.fillStyle='#fb923c';ctx.beginPath();ctx.arc(X(courier.x),Z(courier.z),4,0,6.283);ctx.fill();}
  if(!free&&eff.coffee){ctx.fillStyle='#ef4444';ctx.beginPath();ctx.arc(X(S.x),Z(S.z),6,0,6.283);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();}
+ mpMapDots(ctx,X,Z);
  ctx.save();ctx.translate(X(P.x),Z(P.z));ctx.rotate(P.yaw);ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,6);ctx.lineTo(0,3);ctx.lineTo(-5,6);ctx.closePath();ctx.fill();ctx.restore();
  ctx.restore();
 }
@@ -1656,7 +1745,7 @@ function updateHUD(){
  if(!$('bigmap').classList.contains('hidden'))drawMap(big,W/2,D/2,9.6,840,640,true);
  const r=inRoom(P.x,P.z);
  $('coords').textContent=free?`X: ${P.x.toFixed(0)}  Z: ${P.z.toFixed(0)}${r?'  ·  '+r.name:''}${P.fly?'  ·  полёт':''}`:(r?r.name:'');
- $('lives').textContent=free?'':'♥'.repeat(Math.max(0,P.lives));
+ $('lives').textContent=free||MP.on?'':'♥'.repeat(Math.max(0,P.lives));
  $('stam').firstElementChild.style.width=(P.stam*100)+'%';
  $('stam').style.display=free?'none':'';
  $('abil').style.display=free?'none':'';
@@ -1665,6 +1754,7 @@ function updateHUD(){
  if(CH_.id==='ilya'){info=`Палочек: ${sticksLeft}`;frac=sticksLeft>0?1:0;}
  else if(CH_.id==='angelina'){frac=angelinaUsed?0:1;info=angelinaUsed?'Уже использовано':'Один раз за игру';}
  else{const cd=cdFor();frac=cd?1-abilCd/cd:1;info=abilCd>0?`Перезарядка: ${Math.ceil(abilCd)} с`:'Готово';}
+ if(amShaab()){$('abilName').textContent='Шааб: чутьё';frac=1-MP.shCd/25;info=MP.shCd>0?`Перезарядка: ${Math.ceil(MP.shCd)} с`:'Готово';$('stam').style.display='none';}
  $('abilBar').firstElementChild.style.width=(frac*100)+'%';$('abilInfo').textContent=info;
  const it=interactTarget();$('prompt').textContent=it?it.text:'';
  const ef=[];if(eff.coat)ef.push(`Супер-пальто: ${Math.ceil(eff.coat)} с`);if(eff.coffee)ef.push(`Кофе: ${Math.ceil(eff.coffee)} с`);if(eff.glasses)ef.push(`Чистые очки: ${Math.ceil(eff.glasses)} с`);if(eff.kids)ef.push(`Дети бегают: ${Math.ceil(eff.kids)} с`);if(beaconT)ef.push(`Цель подсвечена: ${Math.ceil(beaconT)} с`);if(P.crouch)ef.push('Присел');if(P.key)ef.push('Ключ: есть');if(P.hidden)ef.push('Вы спрятались'+(P.hideSeen?'. Шааб это видел!':''));if(!P.flash&&!free)ef.push('Фонарик выключен');
@@ -1683,9 +1773,10 @@ addEventListener('keydown',e=>{
  if(e.code==='Space'||e.code==='Tab')e.preventDefault();
  menuMusicKick();
  if(mode!=='play')return;
- if(e.code==='KeyE')interact();
+ if(MP.paused)return;
+ if(e.code==='KeyE'&&!e.repeat)actKey('E');
  if(e.code==='Escape'&&IS_TOUCH)pause();
- if(e.code==='KeyQ')useAbility();
+ if(e.code==='KeyQ'&&!e.repeat)actKey('Q');
  if(e.code==='KeyF'&&!free)P.flash=!P.flash;
  if(e.code==='KeyC'&&!P.fly)P.crouch=!P.crouch;
  if(e.code==='KeyM')$('bigmap').classList.toggle('hidden');
@@ -1693,18 +1784,17 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{keys[e.code]=false;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
-addEventListener('mousedown',()=>menuMusicKick());
+addEventListener('mousedown',e=>{menuMusicKick();if(mode==='play'&&amShaab()&&(document.pointerLockElement===cv||IS_TOUCH||window.__TEST))shaabLocalAction('click');});
 cv.addEventListener('click',()=>{if(!IS_TOUCH&&mode==='play'&&document.pointerLockElement!==cv)cv.requestPointerLock();});
 addEventListener('mousemove',e=>{if(mode!=='play'||document.pointerLockElement!==cv)return;const k=0.0022*SET.sens;P.yaw+=e.movementX*k;P.pitch=clamp(P.pitch-e.movementY*k,-1.45,1.45);});
 document.addEventListener('pointerlockchange',()=>{if(!IS_TOUCH&&document.pointerLockElement!==cv&&mode==='play'&&!window.__TEST)pause();});
 
 // ================= v0.6: ДВЕРИ, КЛЮЧ, УКРЫТИЯ, АРЧИ, ТЕНИ, НЕБО, ТЕЛЕФОН, СВОЯ МУЗЫКА =================
 const EYE_H={zlata:1.42,danila:1.6,ilya:1.58,andrey:1.6,darina:1.48,vika:1.5};
-function eyeH(){return EYE_H[CH_.id]||1.52;}
+function eyeH(){if(amShaab())return 1.82;if(P.down)return 0.4;return EYE_H[CH_.id]||1.52;}
 // ---------- двери и ключ ----------
 let KEY=null;
-const LOCKED_ROOMS=[{x0:39,z0:1.5,x1:46,z1:9.25},{x0:46,z0:1.5,x1:50,z1:11.5}];
-function partLocked(p){return DOORS.some(d=>d.locked)&&LOCKED_ROOMS.some(r=>p.x>r.x0&&p.x<r.x1&&p.z>r.z0&&p.z<r.z1)&&!(DOORS.filter(d=>d.name===(p.x<46?'танцевальная':'кухня')).some(d=>d.open));}
+function partLocked(p){const r=LOCKED_ROOMS.find(r=>p.x>r.x0&&p.x<r.x1&&p.z>r.z0&&p.z<r.z1);if(!r)return false;return !DOORS.filter(d=>d.name===r.name).some(d=>d.open);}
 function resetDoorsKey(){
  for(const d of DOORS){d.open=!!free;d.locked=!free&&d.keyed;d.ang=d.open?Math.PI/2:0;d.colRef.block=!d.open;d.colRef.sight=!d.open;}
  rebuildNav();
@@ -1853,7 +1943,7 @@ function shadowPass(eye,dir){
  gl.useProgram(dprog);gl.uniformMatrix4fv(DU.uVP,false,LVP);gl.uniform1f(DU.uTime,TIME);gl.uniformMatrix4fv(DU.uM,false,M4.T(0,0,0));
  gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,3);
  gl.bindVertexArray(worldMesh.vao);gl.drawArrays(gl.TRIANGLES,0,worldMesh.n);
- DEPTH=true;try{drawShaab(false);drawDoors();drawArchie();for(const k of kids)drawPerson({x:k.x,y:k.y,z:k.z,yaw:k.yaw,s:0.62,phase:k.phase,moving:true,shirt:k.shirt,pants:k.shirt,skin:k.shirt,hair:k.shirt});}finally{DEPTH=false;}
+ DEPTH=true;try{drawShaab(false);drawDoors();drawArchie();mpDrawOthers();for(const k of kids)drawPerson({x:k.x,y:k.y,z:k.z,yaw:k.yaw,s:0.62,phase:k.phase,moving:true,shirt:k.shirt,pants:k.shirt,skin:k.shirt,hair:k.shirt});}finally{DEPTH=false;}
  gl.disable(gl.POLYGON_OFFSET_FILL);
  gl.useProgram(prog);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
 }
@@ -1877,8 +1967,8 @@ function buildTouch(){
  document.body.appendChild(t);
  const rot=document.createElement('div');rot.id='rot';rot.innerHTML='<div>Поверните телефон горизонтально</div>';document.body.appendChild(rot);
  const hold=(id,on,off)=>{const el=$(id);el.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();el.classList.add('on');on&&on();},{passive:false});el.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();el.classList.remove('on');off&&off();},{passive:false});};
- hold('tbAct',()=>{if(mode==='play')interact();});
- hold('tbAbil',()=>{if(mode==='play')useAbility();});
+ hold('tbAct',()=>{keys.KeyE=true;actKey('E');},()=>{keys.KeyE=false;});
+ hold('tbAbil',()=>actKey('Q'));
  hold('tbRun',()=>{TJ.run=!TJ.run;$('tbRun').classList.toggle('lock',TJ.run);});
  hold('tbCrouch',()=>{if(mode==='play'&&!P.fly)P.crouch=!P.crouch;});
  hold('tbFlash',()=>{if(mode==='play'&&!free)P.flash=!P.flash;});
@@ -1929,9 +2019,335 @@ function musicSettings(el){
 }
 loadUserTracks();
 
+// ================= v0.7: МУЛЬТИПЛЕЕР =================
+// Хост считает Шааба, детей, курьера, Арчи, детали и двери. Клиенты двигают только себя и шлют действия.
+const MP={on:false,host:false,id:null,code:null,net:null,players:{},order:[],mode:'coop',shaabId:null,diff:1,char:0,name:'',
+ sendT:0,snapT:0,others:[],paused:false,shCd:0,shLockCd:0,reviveT:0,started:false};
+let CUR_REMOTE=null,LOCAL_ACT=false;
+const MP_LOCAL=/[?&]mplocal/.test(location.search);
+function amShaab(){return MP.on&&MP.shaabId!=null&&MP.shaabId===MP.id&&mode!=='menu';}
+function mpCoop(){return MP.on&&!free;}
+function mpRemote(id){return MP.players[id];}
+function mpAllPlayers(){const a=[{id:MP.id,me:true}];for(const id of MP.order)if(id!==MP.id&&MP.players[id])a.push(MP.players[id]);return a;}
+// ---------- транспорт ----------
+function loadPeerJS(){return new Promise((res,rej)=>{if(window.Peer)return res();const urls=['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
+ const tryN=i=>{if(i>=urls.length)return rej(new Error('Нет интернета или PeerJS не загрузился'));const s=document.createElement('script');s.src=urls[i];s.onload=()=>res();s.onerror=()=>tryN(i+1);document.head.appendChild(s);};tryN(0);});}
+function makeLocalNet(code,isHost,myId,onMsg,onJoin,onLeave){ // для проверки в двух вкладках: ?mplocal
+ const bc=new BroadcastChannel('shaab-mp-'+code);const net={send(to,d){bc.postMessage({from:myId,to,d});},broadcast(d){bc.postMessage({from:myId,to:'*',d});},close(){bc.postMessage({from:myId,to:'*',d:{t:'bye'}});bc.close();}};
+ bc.onmessage=e=>{const m=e.data;if(m.to!=='*'&&m.to!==myId)return;if(m.d&&m.d.t==='bye'){onLeave(m.from);return;}if(isHost&&m.d&&m.d.t==='hello')onJoin(m.from);onMsg(m.from,m.d);};
+ return Promise.resolve(net);}
+async function makePeerNet(code,isHost,onMsg,onJoin,onLeave,onStatus){
+ await loadPeerJS();
+ return new Promise((res,rej)=>{
+  if(isHost){const peer=new Peer('shaab-room-'+code,{debug:0});const conns={};
+   peer.on('open',()=>res({peer,send(to,d){const c=conns[to];if(c&&c.open)c.send(d);},broadcast(d){for(const k in conns)if(conns[k].open)conns[k].send(d);},close(){try{peer.destroy();}catch(e){}}}));
+   peer.on('connection',c=>{c.on('open',()=>{conns[c.peer]=c;onJoin(c.peer);});c.on('data',d=>onMsg(c.peer,d));c.on('close',()=>{delete conns[c.peer];onLeave(c.peer);});c.on('error',()=>{});});
+   peer.on('error',e=>{if(e.type==='unavailable-id')rej(new Error('busy'));else{onStatus&&onStatus('Ошибка сети: '+e.type);rej(e);}});
+   peer.on('disconnected',()=>{try{peer.reconnect();}catch(e){}});
+  }else{const peer=new Peer({debug:0});
+   peer.on('open',()=>{const c=peer.connect('shaab-room-'+code,{reliable:true});let ok=false;
+    c.on('open',()=>{ok=true;res({peer,send(to,d){if(c.open)c.send(d);},broadcast(d){if(c.open)c.send(d);},close(){try{peer.destroy();}catch(e){}}});});
+    c.on('data',d=>onMsg('host',d));c.on('close',()=>onLeave('host'));
+    setTimeout(()=>{if(!ok)rej(new Error('Комната не найдена'));},12000);});
+   peer.on('error',e=>{rej(new Error(e.type==='peer-unavailable'?'Комната не найдена':'Ошибка сети: '+e.type));});}
+ });}
+// ---------- лобби ----------
+function mpStatus(t){$('mpStatus').textContent=t||'';}
+function mpName(){const n=($('mpName').value||'').trim().slice(0,16);try{localStorage.setItem('shaab_name',n);}catch(e){}return n||('Игрок '+(1+Math.floor(Math.random()*90)));}
+async function mpCreate(){
+ MP.name=mpName();mpStatus('Создаю комнату…');
+ for(let attempt=0;attempt<5;attempt++){
+  const code=String(1000+Math.floor(Math.random()*9000));
+  try{
+   MP.id='host';MP.host=true;MP.code=code;MP.players={};MP.order=['host'];
+   MP.players.host={id:'host',name:MP.name,char:MP.char};
+   MP.net=MP_LOCAL?await makeLocalNet(code,true,'host',mpOnMsg,mpOnJoin,mpOnLeave):await makePeerNet(code,true,mpOnMsg,mpOnJoin,mpOnLeave,mpStatus);
+   MP.on=true;mpStatus('');mpShowLobby();return;
+  }catch(e){if(e.message!=='busy'){mpStatus(e.message||'Не получилось создать комнату');MP.on=false;return;}}
+ }
+ mpStatus('Не получилось создать комнату, попробуйте ещё раз');
+}
+async function mpJoin(){
+ MP.name=mpName();let code=($('mpCode').value||'').replace(/\D/g,'');if(code.length!==4){mpStatus('Введите 4 цифры кода комнаты (SHAAB-1234)');return;}
+ mpStatus('Подключаюсь…');
+ try{MP.host=false;MP.code=code;MP.id=MP_LOCAL?('c'+Math.floor(Math.random()*1e6)):'me';
+  MP.net=MP_LOCAL?await makeLocalNet(code,false,MP.id,mpOnMsg,()=>{},mpOnLeave):await makePeerNet(code,false,mpOnMsg,()=>{},mpOnLeave,mpStatus);
+  MP.on=true;MP.net.send('host',{t:'hello',name:MP.name,char:MP.char});mpStatus('Жду ответа комнаты…');
+ }catch(e){mpStatus(e.message||'Не получилось подключиться');MP.on=false;}
+}
+function mpLeave(){if(MP.net){try{MP.net.close();}catch(e){}}Object.assign(MP,{on:false,host:false,net:null,players:{},order:[],shaabId:null,others:[],started:false,paused:false});}
+function mpOnJoin(id){if(!MP.host)return;if(MP.order.length>=5&&!MP.order.includes(id)){MP.net.send(id,{t:'full'});return;}}
+function mpOnLeave(id){
+ if(!MP.host){if(id==='host'&&MP.on){mpLeave();toast('Создатель комнаты вышел');if(mode!=='menu')toMenu();else mpShowMain();}return;}
+ const p=MP.players[id];if(!p)return;delete MP.players[id];MP.order=MP.order.filter(x=>x!==id);
+ if(MP.shaabId===id){MP.shaabId=null;if(S.state==='ctl')S.state='patrol';}
+ mpToastAll((p.name||'Игрок')+' вышел');mpLobbyUpdate();
+}
+function mpLobbyMsg(){return {t:'lobby',code:MP.code,players:MP.order.map(id=>({id,name:MP.players[id].name,char:MP.players[id].char})),mode:MP.mode,shaabId:MP.shaabId,diff:MP.diff};}
+function mpLobbyUpdate(){if(!MP.host)return;MP.net.broadcast(mpLobbyMsg());mpRenderLobby(mpLobbyMsg());}
+function mpShowMain(){show('mp');mpStatus('');}
+function mpShowLobby(){show('lobby');if(MP.host)mpLobbyUpdate();}
+function mpRenderLobby(L){
+ MP.lobby=L;$('lobbyCode').textContent='SHAAB-'+L.code;
+ const modeName={coop:'Все вместе против Шааба',shaab:'Один играет за Шааба',walk:'Прогулка вместе'};
+ $('lobbyList').innerHTML=L.players.map(p=>`<div class="lp"><span class="dot" style="background:${CHARS[p.char].color}"></span><b>${esc(p.name)}</b> — ${p.id===L.shaabId&&L.mode==='shaab'?'<span style="color:#ff6b5a">ШААБ</span>':CHARS[p.char].name}${p.id==='host'?' <small>(создатель)</small>':''}</div>`).join('');
+ $('lobbyHost').classList.toggle('hidden',!MP.host);$('lobbyWait').classList.toggle('hidden',MP.host);
+ $('lobbyWait').textContent=`Режим: ${modeName[L.mode]}. Сложность: ${DIFFS[L.diff].name}. Ждём, пока создатель комнаты начнёт игру.`;
+ if(MP.host){$('mpMode').value=L.mode;$('mpDiff').value=L.diff;const sel=$('mpShaab');sel.innerHTML=L.players.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');if(L.shaabId)sel.value=L.shaabId;$('mpShaabRow').classList.toggle('hidden',L.mode!=='shaab');}
+ $('mpChar').value=MP.char;$('mpChar2').value=MP.char;
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function mpBuildUI(){
+ const sel=$('mpChar');sel.innerHTML=CHARS.map((c,i)=>`<option value="${i}">${c.name} — ${c.abil}</option>`).join('');
+ $('mpDiff').innerHTML=DIFFS.map((d,i)=>`<option value="${i}">${d.name}</option>`).join('');
+ try{$('mpName').value=localStorage.getItem('shaab_name')||'';}catch(e){}
+ const sel2=$('mpChar2');sel2.innerHTML=sel.innerHTML;sel2.classList.remove('hidden');
+ const onCh=v=>{MP.char=+v;sel.value=v;sel2.value=v;if(!MP.on)return;if(MP.host){MP.players.host.char=MP.char;mpLobbyUpdate();}else MP.net.send('host',{t:'char',char:MP.char});};
+ sel.onchange=()=>onCh(sel.value);sel2.onchange=()=>onCh(sel2.value);
+ $('mpMode').onchange=()=>{MP.mode=$('mpMode').value;if(MP.mode==='shaab'&&!MP.shaabId)MP.shaabId=MP.order[MP.order.length-1]||'host';mpLobbyUpdate();};
+ $('mpDiff').onchange=()=>{MP.diff=+$('mpDiff').value;mpLobbyUpdate();};
+ $('mpShaab').onchange=()=>{MP.shaabId=$('mpShaab').value;mpLobbyUpdate();};
+ $('btnMpCreate').onclick=mpCreate;$('btnMpJoin').onclick=mpJoin;
+ $('btnMpStart').onclick=mpHostStart;
+ $('btnLobbyLeave').onclick=()=>{mpLeave();mpShowMain();};
+ $('btnMpCopy').onclick=()=>{try{navigator.clipboard.writeText($('lobbyCode').textContent);toast('Код скопирован');}catch(e){}};
+}
+// ---------- старт ----------
+function mpHostStart(){
+ if(MP.mode==='shaab'&&MP.order.length<2){mpStatus('Для режима «за Шааба» нужно хотя бы 2 игрока');return;}
+ if(MP.mode!=='shaab')MP.shaabId=null;else if(!MP.shaabId||!MP.players[MP.shaabId])MP.shaabId=MP.order[MP.order.length-1];
+ selDiff=MP.diff;selChar=MP.char;MP.started=true;
+ startGame(MP.mode==='walk');
+ const starts=STARTS.slice().sort(()=>Math.random()-0.5);
+ MP.order.forEach((id,i)=>{const p=MP.players[id];const st=starts[i%starts.length];
+  if(id==='host'){P.x=st[0];P.z=st[1];}
+  else Object.assign(p,{x:st[0],z:st[1],y:0,yaw:0,pitch:0,crouch:false,flash:true,carry:[],key:false,hidden:null,hideSeen:false,down:false,stam:1,abilCd:0,sticksLeft:2,angelinaUsed:false,danilaT:0,moving:false,sprint:false});});
+ if(MP.shaabId){const sp=MP.shaabId==='host'?P:MP.players[MP.shaabId];S.x=BUDKA_DOOR.x;S.z=BUDKA_DOOR.z;S.state='ctl';S.grace=0;sp.x=S.x;sp.z=S.z;if(MP.shaabId==='host'){P.x=S.x;P.z=S.z;}}
+ P.down=false;
+ const base={t:'start',mode:MP.mode,diff:MP.diff,shaabId:MP.shaabId,parts:parts.map(p=>[p.x,p.z,p.type]),key:KEY?[KEY.x,KEY.z]:null,S:[S.x,S.z]};
+ for(const id of MP.order)if(id!=='host'){const p=MP.players[id];MP.net.send(id,Object.assign({},base,{you:[p.x,p.z],char:p.char}));}
+ if(amShaab())toast('Вы Шааб! Найдите всех и ударьте гитарой. Q — чутьё, E у двери — запереть',5);
+}
+function mpClientStart(m){
+ MP.mode=m.mode;MP.shaabId=m.shaabId;MP.diff=m.diff;selDiff=m.diff;selChar=m.char;MP.started=true;
+ startGame(m.mode==='walk');
+ parts=m.parts.map(q=>({x:q[0],z:q[1],y:groundAt(q[0],q[1],5),type:q[2],taken:false}));
+ if(m.key)KEY={x:m.key[0],z:m.key[1],y:groundAt(m.key[0],m.key[1],5),taken:false};else KEY=null;
+ P.x=m.you[0];P.z=m.you[1];P.down=false;S.x=m.S[0];S.z=m.S[1];S.state=m.shaabId?'ctl':'patrol';
+ MP.tS={x:S.x,z:S.z,y:0,yaw:0};
+ if(amShaab())toast('Вы Шааб! Найдите всех и ударьте гитарой. Q — чутьё, E у двери — запереть',5);
+}
+// ---------- сообщения ----------
+function mpOnMsg(from,d){
+ if(!d||!d.t)return;
+ if(MP.host){
+  let p=MP.players[from];
+  if(d.t==='hello'){if(MP.started){MP.net.send(from,{t:'busy'});return;}if(!p&&MP.order.length<5){p=MP.players[from]={id:from,name:String(d.name||'Игрок').slice(0,16),char:d.char|0};MP.order.push(from);}else if(!p){MP.net.send(from,{t:'full'});return;}MP.net.send(from,{t:'welcome',id:from});mpLobbyUpdate();return;}
+  if(!p)return;
+  if(d.t==='char'){p.char=d.char|0;mpLobbyUpdate();return;}
+  if(mode!=='play'&&mode!=='paused')return;
+  if(d.t==='st'){if(!p.hidden&&!p.down&&!(MP.shaabId===from&&S.state!=='ctl')){p.x=d.x;p.z=d.z;p.y=d.y;}p.yaw=d.yaw;p.pitch=d.pitch;p.crouch=!!d.cr;p.flash=!!d.fl;p.moving=!!d.mv;p.sprint=!!d.sp;
+   if(MP.shaabId===from&&S.state==='ctl'){S.x=d.x;S.z=d.z;S.y=d.y;S.yaw=d.yaw;S.phase=(S.phase||0)+(d.mv?0.25:0);S.moving=!!d.mv;}return;}
+  if(d.t==='act'){mpRemoteAct(p,()=>interact());return;}
+  if(d.t==='abil'){mpRemoteAct(p,()=>useAbility());return;}
+  if(d.t==='revive'){mpRevive(d.id);return;}
+  if(d.t==='swing'&&MP.shaabId===from){mpShaabSwing();return;}
+  if(d.t==='shq'&&MP.shaabId===from){mpShaabSense();return;}
+  if(d.t==='shlock'&&MP.shaabId===from){mpShaabLock();return;}
+  return;
+ }
+ // клиент
+ if(d.t==='welcome'){MP.id=d.id;return;}
+ if(d.t==='lobby'){if(!MP.lobby)mpStatus('');MP.lobby=d;if(mode==='menu'){show('lobby');mpRenderLobby(d);}return;}
+ if(d.t==='full'){mpStatus('Комната заполнена (максимум 5 игроков)');mpLeave();return;}
+ if(d.t==='busy'){mpStatus('Игра в этой комнате уже идёт');mpLeave();return;}
+ if(d.t==='start'){mpClientStart(d);return;}
+ if(d.t==='snap'){mpApplySnap(d);return;}
+ if(d.t==='ev'){mpEvent(d);return;}
+}
+function mpRemoteAct(p,fn){const bx=p.x,bz=p.z,bh=p.hidden,ft=flashT;withPlayer(p,fn);flashT=ft;
+ if(Math.hypot(p.x-bx,p.z-bz)>0.3||bh!==p.hidden)MP.net.send(p.id,{t:'ev',k:'tp',x:p.x,z:p.z,y:p.y,yaw:p.yaw,pitch:p.pitch});}
+const SWAPF=['x','z','y','yaw','pitch','crouch','flash','carry','key','hidden','hideSeen','down','stam'];
+function withPlayer(rp,fn){
+ if(!rp||rp.id===MP.id||!MP.on)return fn();
+ const sv={};for(const k of SWAPF){sv[k]=P[k];P[k]=rp[k];}
+ const g={CH_,abilCd,sticksLeft,angelinaUsed,danilaT};CH_=CHARS[rp.char]||CHARS[0];abilCd=rp.abilCd||0;sticksLeft=rp.sticksLeft==null?2:rp.sticksLeft;angelinaUsed=!!rp.angelinaUsed;danilaT=rp.danilaT||0;
+ const prev=CUR_REMOTE;CUR_REMOTE=rp;
+ try{return fn();}
+ finally{for(const k of SWAPF){rp[k]=P[k];P[k]=sv[k];}rp.abilCd=abilCd;rp.sticksLeft=sticksLeft;rp.angelinaUsed=angelinaUsed;rp.danilaT=danilaT;
+  CH_=g.CH_;abilCd=g.abilCd;sticksLeft=g.sticksLeft;angelinaUsed=g.angelinaUsed;danilaT=g.danilaT;CUR_REMOTE=prev;}
+}
+function mpPlayerById(id){if(!id||id===MP.id)return null;return MP.players[id]||null;}
+// события хоста для клиентов
+function mpToastAll(t){if(MP.on&&MP.host)MP.net.broadcast({t:'ev',k:'toast',s:t});toastLocal(t);}
+function mpEvent(e){
+ if(e.k==='toast')toastLocal(e.s,e.d);
+ else if(e.k==='clip')playClip(e.kind,e.i,true);
+ else if(e.k==='say')say(e.s,e.lang,e.pitch,true);
+ else if(e.k==='hit'){play(SND.hit,1);hurtT=1;joltT=0.6;}
+ else if(e.k==='tp'){P.x=e.x;P.z=e.z;P.y=e.y||0;if(e.yaw!=null){P.yaw=e.yaw;P.pitch=e.pitch||0;}}
+ else if(e.k==='flash'){flashT=0.35;play(SND.flash,1);}
+ else if(e.k==='cut'){if(mode==='play'||mode==='paused'){$('pause').classList.add('hidden');startCutscene(true);}}
+ else if(e.k==='end'){if(mode!=='win'&&mode!=='over')endGame(e.win,true);}
+ else if(e.k==='bark'){bark(e.x,e.z);}
+}
+// ---------- снимки состояния ----------
+function mpSnapBase(){
+ return {t:'snap',gt:+gameTime.toFixed(2),
+  S:[+S.x.toFixed(2),+S.z.toFixed(2),+S.y.toFixed(2),+S.yaw.toFixed(2),S.state,S.guitar?1:0,+Math.max(0,S.swing).toFixed(2),+(S.stun||0).toFixed(1)],
+  pt:parts.map(p=>p.taken?1:0),inst:P.installed,ph:phase,lo:lightsOn?1:0,gr:genRunning?1:0,
+  key:KEY?(KEY.taken?1:0):-1,dr:DOORS.map(d=>(d.open?1:0)+(d.locked?2:0)),
+  kids:kids.map(k=>[+k.x.toFixed(2),+k.z.toFixed(2),+k.yaw.toFixed(2),Math.round(k.shirt[0]*9)*100+Math.round(k.shirt[1]*9)*10+Math.round(k.shirt[2]*9)]),
+  ar:ARCHIE?[+ARCHIE.x.toFixed(2),+ARCHIE.z.toFixed(2),+ARCHIE.yaw.toFixed(2),+ARCHIE.alpha.toFixed(2),ARCHIE.barkT>0.25?1:0]:null,
+  co:courier?[+courier.x.toFixed(2),+courier.z.toFixed(2),+courier.yaw.toFixed(2)]:null,
+  st:sticks.map(s=>[+s.x.toFixed(2),+s.y.toFixed(2),+s.z.toFixed(2),s.fly?1:0,+s.rot.toFixed(1)]),
+  bc:+beaconT.toFixed(1),eff:Object.fromEntries(Object.entries(eff).map(([k,v])=>[k,+v.toFixed(1)])),
+  pl:mpAllPlayers().map(p=>{const q=p.me?P:p;return [p.me?MP.id:p.id,+q.x.toFixed(2),+q.z.toFixed(2),+(q.y||0).toFixed(2),+(q.yaw||0).toFixed(2),q.crouch?1:0,q.down?1:0,q.hidden?1:0,p.me?MP.char:p.char,p.me?MP.name:p.name,q.moving||(p.me&&lastMoving)?1:0,q.hideSeen?1:0];})};
+}
+function mpHostSend(){
+ const base=mpSnapBase();
+ for(const id of MP.order){if(id==='host')continue;const p=MP.players[id];if(!p)continue;
+  base.me={c:p.carry,k:p.key?1:0,h:p.hidden?HIDES.indexOf(p.hidden):-1,hs:p.hideSeen?1:0,d:p.down?1:0,cd:+(p.abilCd||0).toFixed(1),sl:p.sticksLeft,au:p.angelinaUsed?1:0,dt:+(p.danilaT||0).toFixed(1)};
+  MP.net.send(id,base);}
+}
+function mpApplySnap(d){
+ if(mode!=='play'&&mode!=='paused')return;
+ const s=d.S;MP.tS={x:s[0],z:s[1],y:s[2],yaw:s[3]};S.state=s[4];S.guitar=!!s[5];S.swing=s[6];S.stun=s[7];
+ if(amShaab()&&S.state!=='ctl'){P.x=s[0];P.z=s[1];}
+ d.pt.forEach((t,i)=>{if(parts[i])parts[i].taken=!!t;});P.installed=d.inst;
+ if(phase!==d.ph)phase=d.ph;
+ if(d.lo&&!lightsOn){lightsOn=true;genRunning=!!d.gr;genTime=gameTime;const order=lamps.map((l,i)=>[Math.hypot(l[0]-GEN.x,l[1]-GEN.z),i]).sort((a,b)=>a[0]-b[0]);order.forEach(([dd,i],k)=>lampOn[i]=gameTime+0.6+k*0.35);play(SND.gen,0.6);}
+ genRunning=!!d.gr;
+ if(KEY&&d.key>=0)KEY.taken=!!d.key;
+ let navChange=false;d.dr.forEach((v,i)=>{const dr=DOORS[i];if(!dr)return;const op=!!(v&1);dr.locked=!!(v&2);if(op!==dr.open){dr.open=op;dr.colRef.block=!op;dr.colRef.sight=!op;navChange=true;}});if(navChange)rebuildNav();
+ kids=d.kids.map((k,i)=>{const o=kids[i]||{x:k[0],z:k[1],phase:Math.random()*6};return {x:o.x,z:o.z,tx:k[0],tz:k[1],y:0,yaw:k[2],phase:(o.phase||0),shirt:[Math.floor(k[3]/100)/9,Math.floor(k[3]/10)%10/9,(k[3]%10)/9],stuck:0};});
+ if(d.ar){if(!ARCHIE)ARCHIE={x:d.ar[0],z:d.ar[1],y:0,phase:0,state:'net',t:0,barkT:0,alpha:1};ARCHIE.tx=d.ar[0];ARCHIE.tz=d.ar[1];ARCHIE.yaw=d.ar[2];ARCHIE.alpha=d.ar[3];if(d.ar[4]&&ARCHIE.barkT<=0){bark(ARCHIE.x,ARCHIE.z);ARCHIE.barkT=0.45;}}else ARCHIE=null;
+ if(d.co){if(!courier)courier={x:d.co[0],z:d.co[1],y:0,yaw:0,state:'net',t:0};courier.tx=d.co[0];courier.tz=d.co[1];courier.yaw=d.co[2];}else courier=null;
+ sticks=d.st.map(q=>({x:q[0],y:q[1],z:q[2],fly:!!q[3],rot:q[4]}));
+ beaconT=d.bc;eff=Object.assign({},d.eff);
+ MP.others=d.pl.filter(q=>q[0]!==MP.id).map(q=>{const o=MP.others.find(x=>x.id===q[0])||{x:q[1],z:q[2],phase:0};return {id:q[0],x:o.x,z:o.z,tx:q[1],tz:q[2],y:q[3],yaw:q[4],crouch:!!q[5],down:!!q[6],hidden:!!q[7],char:q[8],name:q[9],moving:!!q[10],hideSeen:!!q[11],phase:o.phase||0};});
+ if(d.me){const m=d.me;P.carry=m.c||[];P.key=!!m.k;P.hidden=m.h>=0?HIDES[m.h]:null;P.hideSeen=!!m.hs;P.down=!!m.d;abilCd=m.cd;sticksLeft=m.sl;angelinaUsed=!!m.au;if(m.dt>danilaT+0.5)danilaT=m.dt;}
+}
+// ---------- обновление клиента ----------
+function mpClientUpdate(dt){
+ gameTime+=dt;
+ for(const k in eff){eff[k]-=dt;if(eff[k]<=0)delete eff[k];}
+ abilCd=Math.max(0,abilCd-dt);beaconT=Math.max(0,beaconT-dt);flashT=Math.max(0,flashT-dt);hurtT=Math.max(0,hurtT-dt);joltT=Math.max(0,joltT-dt);danilaT=Math.max(0,danilaT-dt);MP.shCd=Math.max(0,MP.shCd-dt);MP.shLockCd=Math.max(0,MP.shLockCd-dt);
+ if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').textContent='';}
+ if(!P.down)updatePlayer(dt);
+ const k=Math.min(1,dt*10);
+ if(MP.tS&&!(amShaab()&&S.state==='ctl')){const ox=S.x,oz=S.z;S.x+=(MP.tS.x-S.x)*k;S.z+=(MP.tS.z-S.z)*k;S.y=MP.tS.y;let da=MP.tS.yaw-S.yaw;while(da>Math.PI)da-=6.283;while(da<-Math.PI)da+=6.283;S.yaw+=da*k;const mv=Math.hypot(S.x-ox,S.z-oz);S.phase=(S.phase||0)+mv*2.6;S.path=mv>0.004?[[MP.tS.x,MP.tS.z]]:[];}
+ if(amShaab()&&S.state==='ctl'){S.x=P.x;S.z=P.z;S.y=P.y;S.yaw=P.yaw;S.path=lastMoving?[[P.x,P.z]]:[];S.phase=(S.phase||0)+(lastMoving?dt*8:0);}
+ for(const kd of kids){const ox=kd.x;kd.x+=(kd.tx-kd.x)*k;kd.z+=(kd.tz-kd.z)*k;kd.phase+=dt*10;}
+ if(ARCHIE&&ARCHIE.tx!=null){const ox=ARCHIE.x,oz=ARCHIE.z;ARCHIE.x+=(ARCHIE.tx-ARCHIE.x)*k;ARCHIE.z+=(ARCHIE.tz-ARCHIE.z)*k;ARCHIE.phase+=Math.hypot(ARCHIE.x-ox,ARCHIE.z-oz)*2.6;ARCHIE.barkT-=dt;}
+ if(courier&&courier.tx!=null){courier.x+=(courier.tx-courier.x)*k;courier.z+=(courier.tz-courier.z)*k;}
+ for(const o of MP.others){const ox=o.x,oz=o.z;o.x+=(o.tx-o.x)*k;o.z+=(o.tz-o.z)*k;o.phase+=Math.hypot(o.x-ox,o.z-oz)*2.6;}
+ updateDoors(dt);updateAtmos(dt);mpReviveTick(dt);
+ if(!free){const d=Math.hypot(S.x-P.x,S.z-P.z);let v=Math.pow(clamp(1-d/45,0,1),1.6);if(!S.guitar||S.state==='stun'||S.state==='repair'||S.state==='hideBooth')v=0;if(amShaab())v=0.3;setShaabVolume(v);}
+ MP.sendT-=dt;if(MP.sendT<=0){MP.sendT=1/15;MP.net.send('host',{t:'st',x:+P.x.toFixed(2),z:+P.z.toFixed(2),y:+P.y.toFixed(2),yaw:+P.yaw.toFixed(3),pitch:+P.pitch.toFixed(3),cr:P.crouch?1:0,fl:P.flash?1:0,mv:lastMoving?1:0,sp:lastSprint?1:0});}
+}
+// ---------- хост: дополнения к update() ----------
+function mpHostUpdate(dt){
+ MP.shCd=Math.max(0,MP.shCd-dt);MP.shLockCd=Math.max(0,MP.shLockCd-dt);
+ for(const id of MP.order){const p=MP.players[id];if(!p||id==='host')continue;p.abilCd=Math.max(0,(p.abilCd||0)-dt);p.danilaT=Math.max(0,(p.danilaT||0)-dt);
+  // шум бега удалённых игроков
+  if(!free&&p.moving&&!p.crouch&&!p.down&&!p.hidden&&MP.shaabId!==id&&S.state!=='chase'&&!shaabAway()&&S.state!=='stun'&&S.state!=='ctl'){const noise=(p.sprint?11:3.5)*DF.hear;const d=Math.hypot(S.x-p.x,S.z-p.z);if(d<noise&&S.grace<=0){S.last=[p.x,p.z];if(S.state!=='search'){S.state='search';S.path=null;}}}
+  // палочки Ильи
+  for(const s of sticks)if(!s.fly&&s.owner===id&&Math.hypot(s.x-p.x,s.z-p.z)<1.3){s.picked=true;p.sticksLeft=(p.sticksLeft||0)+1;}
+ }
+ sticks=sticks.filter(s=>!s.picked);
+ if(amShaab()&&S.state==='ctl'){S.x=P.x;S.z=P.z;S.y=P.y;S.yaw=P.yaw;S.path=lastMoving?[[P.x,P.z]]:[];S.phase=(S.phase||0)+(lastMoving?dt*8:0);}
+ else if(amShaab()){P.x=S.x;P.z=S.z;}
+ mpReviveTick(dt);
+ if(mpCoop()){const alive=mpAllPlayers().filter(p=>p.id!==MP.shaabId&&!(p.me?P.down:p.down));if(!alive.length&&mode==='play'){endGame(false);}}
+ MP.snapT-=dt;if(MP.snapT<=0){MP.snapT=0.1;mpHostSend();}
+}
+// выбор цели Шааба среди всех игроков
+function mpUpdateShaab(dt){
+ if(!MP.on){updateShaab(dt);return;}
+ if(free)return;
+ const cand=mpAllPlayers().filter(p=>p.id!==MP.shaabId&&!(p.me?P.down:p.down));
+ let tgt=null;
+ if(S.tgt){tgt=cand.find(p=>p.id===S.tgt)||null;}
+ if(!tgt||S.state!=='chase'){let best=null,bd=1e9;for(const p of cand){const q=p.me?P:p;const d=Math.hypot(q.x-S.x,q.z-S.z);const vis=withPlayer(p.me?null:p,()=>canSeePlayer());const score=d-(vis?100:0);if(score<bd){bd=score;best=p;}}if(best)tgt=best;}
+ if(S.state==='ctl'&&S.swing<=0){}
+ if(!tgt&&!MP.shaabId){updateShaab(dt);return;}
+ S.tgt=tgt?tgt.id:null;
+ withPlayer(tgt&&!tgt.me?tgt:null,()=>updateShaab(dt));
+ if(MP.shaabId&&['patrol','search','chase'].includes(S.state))S.state='ctl';
+}
+// ранение в мультиплеере
+function mpDown(){
+ P.down=true;P.crouch=false;if(P.hidden)exitHide(true);
+ for(const i of P.carry)if(parts[i])parts[i].taken=false;P.carry=[];
+ if(CUR_REMOTE){MP.net.send(CUR_REMOTE.id,{t:'ev',k:'hit'});}else{play(SND.hit,1);hurtT=1;joltT=0.6;}
+ toast('Шааб ударил гитарой! Ждите, пока друг поднимет (E рядом 3 с)',4);
+ if(!MP.shaabId){S.state='patrol';S.path=null;S.grace=3;S.last=null;S.tgt=null;}
+}
+function mpRevive(id){
+ if(id===MP.id){P.down=false;P.stam=1;toastLocal('Вас подняли!');return;}
+ const p=MP.players[id];if(p&&p.down){p.down=false;p.stam=1;MP.net.send(id,{t:'ev',k:'toast',s:'Вас подняли!'});}
+}
+function mpReviveTarget(){
+ if(!MP.on||P.down||amShaab()||free)return null;
+ const list=MP.host?MP.order.filter(id=>id!=='host').map(id=>MP.players[id]).filter(Boolean):MP.others;
+ for(const o of list){if(!o.down||o.id===MP.shaabId)continue;if(Math.hypot(o.x-P.x,o.z-P.z)<1.6)return o;}
+ if(!MP.host)return null;
+ return null;
+}
+function mpReviveTick(dt){
+ const o=mpReviveTarget();
+ if(o&&keys.KeyE){MP.reviveT+=dt;if(MP.reviveT>=3){MP.reviveT=0;if(MP.host)mpRevive(o.id);else MP.net.send('host',{t:'revive',id:o.id});}}
+ else MP.reviveT=0;
+}
+// ---------- Шааб-игрок ----------
+function mpShaabSwing(){
+ if(S.state!=='ctl'||S.swing>0||!S.guitar)return;
+ const cand=mpAllPlayers().filter(p=>p.id!==MP.shaabId&&!(p.me?P.down:p.down)&&!(p.me?P.hidden&&!P.hideSeen:p.hidden&&!p.hideSeen));
+ let best=null,bd=2.4;for(const p of cand){const q=p.me?P:p;const d=Math.hypot(q.x-S.x,q.z-S.z);if(d<bd){bd=d;best=p;}}
+ S.swing=0.6;S.swingHit=false;S.target='player';S.tgt=best?best.id:null;
+ if(best){const q=best.me?P:best;S.yaw=Math.atan2(q.x-S.x,-(q.z-S.z));}
+}
+function mpShaabSense(){if(MP.shCd>0)return;MP.shCd=25;eff.sense=6;}
+function mpShaabLock(){if(MP.shLockCd>0)return;let best=null,bd=2;for(const d of DOORS){if(!d.open)continue;const dd=Math.hypot(d.x-S.x,d.z-S.z);if(dd<bd){bd=dd;best=d;}}
+ if(!best)return;best.open=false;best.locked=true;best.colRef.block=true;best.colRef.sight=true;rebuildNav();MP.shLockCd=30;mpToastAll('Шааб запер дверь: '+best.name);}
+function shaabLocalAction(kind){if(!amShaab())return false;
+ if(kind==='E'){const near=DOORS.some(d=>d.open&&Math.hypot(d.x-P.x,d.z-P.z)<2);if(near){if(MP.host)mpShaabLock();else MP.net.send('host',{t:'shlock'});}else{if(MP.host)mpShaabSwing();else MP.net.send('host',{t:'swing'});}}
+ else if(kind==='Q'){if(MP.shCd>0){toastLocal('Чутьё ещё не готово');return true;}if(MP.host)mpShaabSense();else{MP.net.send('host',{t:'shq'});MP.shCd=25;}}
+ else if(kind==='click'){if(MP.host)mpShaabSwing();else MP.net.send('host',{t:'swing'});}
+ return true;}
+// ---------- отрисовка других игроков ----------
+function mpDrawOthers(){
+ if(!MP.on)return;
+ const list=MP.host?MP.order.filter(id=>id!=='host').map(id=>MP.players[id]).filter(Boolean):MP.others;
+ const meAsHost=MP.host?{id:'host',x:P.x,z:P.z,y:P.y,yaw:P.yaw,crouch:P.crouch,down:P.down,hidden:!!P.hidden,char:MP.char,moving:lastMoving,phase:P.bob}:null;
+ for(const o of list){
+  if(o.id===MP.shaabId)continue;
+  if(o.hidden&&!(amShaab()&&o.hideSeen))continue;
+  const c=CHARS[o.char]||CHARS[0];const s=c.id==='zlata'?0.84:c.id==='danila'?0.93:0.9;
+  if(MP.host)o.phase=(o.phase||0)+(o.moving?0.25:0);
+  const look={x:o.x,y:(o.y||0)+(o.down?0.15:0),z:o.z,yaw:o.yaw,s:o.crouch?s*0.75:s,phase:o.phase,moving:!!o.moving&&!o.down,lie:o.down,
+   shirt:C(c.color),pants:C('#23262e'),skin:SKIN,hair:c.id==='danila'?C('#c9a46a'):C(c.f?'#4a3020':'#3a2a1c'),face:FACE_CARD[c.id]||null};
+  drawPerson(look);
+  if(!DEPTH&&o.down){const t=performance.now()/400;box(o.x-0.08,1.0+Math.sin(t)*0.1,o.z-0.08,o.x+0.08,1.16+Math.sin(t)*0.1,o.z+0.08,[1,0.2,0.2],[1.2,0.1,0.1]);}
+ }
+}
+function mpMapDots(ctx,X,Z){
+ if(!MP.on)return;
+ const list=MP.host?MP.order.filter(id=>id!=='host').map(id=>MP.players[id]).filter(Boolean):MP.others;
+ for(const o of list){if(o.id===MP.shaabId)continue;if(amShaab()&&!(eff.sense&&Math.hypot(o.x-S.x,o.z-S.z)<25))continue;
+  ctx.fillStyle=o.down?'#ff4040':(CHARS[o.char]||CHARS[0]).color;ctx.beginPath();ctx.arc(X(o.x),Z(o.z),4,0,6.283);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke();}
+ if(MP.shaabId&&!amShaab()&&eff.coffee){}
+}
+mpBuildUI();
+
+function actKey(k){if(mode!=='play'||MP.paused)return;
+ if(k==='E'){if(shaabLocalAction('E'))return;if(P.down)return;if(MP.on&&!MP.host){if(mpReviveTarget())return;MP.net.send('host',{t:'act'});}else{if(MP.on&&mpReviveTarget())return;LOCAL_ACT=true;try{interact();}finally{LOCAL_ACT=false;}}}
+ else if(k==='Q'){if(shaabLocalAction('Q'))return;if(P.down)return;if(MP.on&&!MP.host)MP.net.send('host',{t:'abil'});else{LOCAL_ACT=true;try{useAbility();}finally{LOCAL_ACT=false;}}}}
+
 // ================= МЕНЮ И НАСТРОЙКИ =================
 function menuMusicKick(){if(mode!=='menu')return;initSounds();if(!windSnd)windSnd=play(SND.wind,0.12,true);if(!shStarted)startShaabMusic('menu');}
-function show(scr){['scrMain','scrChar','scrDiff','scrHelp','scrSet'].forEach(s=>$(s).classList.toggle('hidden',s!=='scr'+scr[0].toUpperCase()+scr.slice(1)));}
+function show(scr){['scrMain','scrChar','scrDiff','scrHelp','scrSet','scrMp','scrLobby'].forEach(s=>$(s).classList.toggle('hidden',s!=='scr'+scr[0].toUpperCase()+scr.slice(1)));}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
 function buildMenus(){
  const box_=$('chars');box_.innerHTML='';
@@ -1969,26 +2385,27 @@ function startGame(isFree){
 }
 $('btnStart').onclick=()=>startGame(false);
 $('btnFree').onclick=()=>startGame(true);
-function pause(){mode='paused';$('pause').classList.remove('hidden');$('pauseSet').classList.add('hidden');if(shUseFile)shaabEl.pause();clipEl.pause();if(AC)AC.suspend();}
+function pause(){if(MP.on){MP.paused=true;for(const k in keys)keys[k]=false;$('pause').classList.remove('hidden');$('pauseSet').classList.add('hidden');try{document.exitPointerLock();}catch(e){}return;}mode='paused';$('pause').classList.remove('hidden');$('pauseSet').classList.add('hidden');if(shUseFile)shaabEl.pause();clipEl.pause();if(AC)AC.suspend();}
 $('btnPauseSet').onclick=()=>{buildSettings($('setBox2'));$('pauseSet').classList.toggle('hidden');};
-$('btnResume').onclick=()=>{$('pause').classList.add('hidden');mode='play';if(AC)AC.resume();if(shUseFile&&shStarted)shaabEl.play().catch(()=>{});if(!IS_TOUCH)cv.requestPointerLock();};
-function toMenu(){mode='menu';stopShaabMusic();stopPraise();if(AC)AC.resume();cut=null;lightsOn=false;genRunning=false;for(let i=0;i<lampOn.length;i++)lampOn[i]=1e9;['pause','end','hud','bigmap'].forEach(i=>$(i).classList.add('hidden'));$('menu').classList.remove('hidden');$('subs').textContent='';show('main');buildSettings($('setBox'));startShaabMusic('menu');}
+$('btnResume').onclick=()=>{$('pause').classList.add('hidden');if(MP.on){MP.paused=false;if(!IS_TOUCH)cv.requestPointerLock();return;}mode='play';if(AC)AC.resume();if(shUseFile&&shStarted)shaabEl.play().catch(()=>{});if(!IS_TOUCH)cv.requestPointerLock();};
+function toMenu(){if(MP.on)mpLeave();mode='menu';stopShaabMusic();stopPraise();if(AC)AC.resume();cut=null;lightsOn=false;genRunning=false;for(let i=0;i<lampOn.length;i++)lampOn[i]=1e9;['pause','end','hud','bigmap'].forEach(i=>$(i).classList.add('hidden'));$('menu').classList.remove('hidden');$('subs').textContent='';show('main');buildSettings($('setBox'));startShaabMusic('menu');}
 $('btnToMenu').onclick=toMenu;$('btnEndMenu').onclick=toMenu;
 $('btnAgain').onclick=()=>{stopPraise();startGame(free);};
 
 // ================= ЦИКЛ =================
 let last=performance.now();
-function frame(t){
- const dt=Math.min(0.05,(t-last)/1000);last=t;
- if(mode==='play'){update(dt);updateHUD();}
+function frame(t){stepFrame(t);requestAnimationFrame(frame);}
+if(window.__MPTEST)setInterval(()=>stepFrame(performance.now()),40);
+function stepFrame(t){
+ const dt=Math.min(0.05,(t-last)/1000);last=t;if(dt<=0)return;
+ if(mode==='play'){if(MP.on&&!MP.host)mpClientUpdate(dt);else update(dt);updateHUD();}
  else if(mode==='cutscene')updateCutscene(dt);
  if(mode==='menu'){neon(dt);gameTime+=dt;if(shMode==='menu')setShaabVolume(0.14);}
  drawGrain();
- render(t);
- requestAnimationFrame(frame);
+ if(!window.__MPTEST||!document.hidden)render(t);
 }
 requestAnimationFrame(frame);
-window.G={DOORS,HIDES,KEY_SPOTS,get KEY(){return KEY},get ARCHIE(){return ARCHIE},rebuildNav,cellOf,callArchie,enterHide,exitHide,openDoor,objectiveTarget,interactTarget,TJ,SET,stats:()=>({world:worldMesh.n/3|0,win:winMesh.n/3|0}),spawnCourier:(x,z,yaw)=>{courier={x,z,y:0,yaw,path:null,repath:0,state:'hold',t:0};},nav,P,S,get parts(){return parts},get kids(){return kids},startGame,update,interact,useAbility,astar,setChar:i=>selChar=i,setDiff:i=>selDiff=i,get mode(){return mode},get phase(){return phase},startCutscene,get eff(){return eff},render,freeCell,PART_SPOTS,STARTS,PATROL,texReady,get texLoaded(){return texLoaded},get courier(){return courier}};
+window.G={MP,mpCreate,mpJoin,mpHostStart,withPlayer,DOORS,HIDES,KEY_SPOTS,get KEY(){return KEY},get ARCHIE(){return ARCHIE},rebuildNav,cellOf,callArchie,enterHide,exitHide,openDoor,objectiveTarget,interactTarget,TJ,SET,stats:()=>({world:worldMesh.n/3|0,win:winMesh.n/3|0}),spawnCourier:(x,z,yaw)=>{courier={x,z,y:0,yaw,path:null,repath:0,state:'hold',t:0};},nav,P,S,get parts(){return parts},get kids(){return kids},startGame,update,interact,useAbility,astar,setChar:i=>selChar=i,setDiff:i=>selDiff=i,get mode(){return mode},get phase(){return phase},startCutscene,get eff(){return eff},render,freeCell,PART_SPOTS,STARTS,PATROL,texReady,get texLoaded(){return texLoaded},get courier(){return courier}};
 </script>
 </body>
 </html>
